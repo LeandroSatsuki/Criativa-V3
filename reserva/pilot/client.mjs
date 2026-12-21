@@ -16,9 +16,13 @@ export async function authorized(vault){
 export async function sendOne(vault,v,signal){
   const {id,store,start,photos,stock,returns}=v
   const p=photos[v.sent]
-  const headers={'x-reserva':invite}
+  const headers={'x-reserva':vault.session||invite}
   if(p)headers['x-photo']=JSON.stringify({id,store,start,p,index:v.sent})
-  const body=p?await vault.photo(v,p):JSON.stringify({id,store,start,photos,stock,returns})
+  if(v.assignment){
+    headers['x-assignment']=encodeURIComponent(JSON.stringify(v.assignment))
+    if(p)headers['x-photo']=encodeURIComponent(headers['x-photo'])
+  }
+  const body=p?await vault.photo(v,p):JSON.stringify({id,store,start,end:v.end,photos,stock,returns})
   if(!body)throw new Error('Foto indisponível')
   for(let n=0;n<6;n++){
     if(signal.aborted)throw new Error('Pausa na captura')

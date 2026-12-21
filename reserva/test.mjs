@@ -9,7 +9,9 @@ const dir=await mkdtemp(join(tmpdir(),'reserva-'))
 const server=laboratory(dir)
 await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve))
 const mobile=process.env.RESERVA_PREVIEW
-if(mobile)assert(/^https:\/\/[a-f0-9]{24}--criativa-reserva-7m42[.]netlify[.]app$/.test(mobile))
+const visits=!!process.env.RESERVA_VISITS_TEST
+if(visits)assert(mobile==='https://roteiros--criativa-reserva-7m42.netlify.app'&&process.env.RESERVA_GOOGLE_TEST)
+else if(mobile)assert(/^https:\/\/[a-f0-9]{24}--criativa-reserva-7m42[.]netlify[.]app$/.test(mobile))
 const google=process.env.RESERVA_GOOGLE_TEST
 if(google)assert(mobile&&!process.env.CHROME_FAKE_DEVICE)
 const origin=mobile||'http://127.0.0.1:'+server.address().port
@@ -74,25 +76,29 @@ try{
     }
     document.addEventListener('error',e=>{if(e.target.tagName==='VIDEO')console.error(e.target.error?.message)},true)
   })
+  let pilot
   if(google){
+    pilot=JSON.parse(await readFile(google,'utf8'))
     const {invite}=JSON.parse(await readFile(google,'utf8'))
     await page.addInitScript(({invite,origin})=>{
-      if(location.origin===origin && !navigator.serviceWorker.controller)location.hash=invite
+      if(location.origin===origin&&!location.hash&&!navigator.serviceWorker.controller)location.hash=invite
     },{invite,origin})
-    page.on('response',r=>{if(r.url()===origin+'/.netlify/functions/reserva')console.log('pilot',r.status())})
+    page.on('response',r=>{if(r.url().startsWith(origin+'/.netlify/functions/'))console.log('pilot',r.status())})
   }
-  await page.goto(origin)
-  await wait('Progresso da visita')
-  await click('Selecionar Loja')
+  await page.goto(origin+(visits?'/visitas/':''))
+  if(visits)await wait('Minha Rota')
+  else{await wait('Progresso da visita');await click('Selecionar Loja')}
   await page.waitForFunction(()=>navigator.serviceWorker.controller!==null)
   if(mobile)await wait(google?'Acesso offline após confirmar o roteiro de hoje':'Pronto para uso offline')
-  await click('Mercado Central')
+  const select=()=>visits?page.locator('button.store').first().click():click('Mercado Central')
+  await select()
   await click('Voltar')
-  await click('Mercado Central')
+  await select()
   await snap()
   await click('Confirmar e Iniciar')
   await click('1. Antes')
-  await click('Alimentos')
+  if(visits)await page.locator('.choices button').first().click()
+  else await click('Alimentos')
   await snap()
   await snap()
   await click('Anteriores')
@@ -107,9 +113,23 @@ try{
   assert.equal(await page.locator('#quantity').inputValue(),'12')
   await click('Salvar Registros de Estoque')
   await wait('Progresso da visita') // Only a committed step can survive a reload.
+  if(visits){
+    const switchTo=async token=>{
+      await page.evaluate(key=>{location.hash=key},token)
+      await page.waitForEvent('load')
+      await wait('Minha Rota')
+    }
+    const second=Object.values(pilot.tokens).find(t=>t!==pilot.invite)
+    await switchTo(second)
+    assert.equal(await page.getByText('Registro em andamento').count(),0)
+    await switchTo(pilot.invite)
+    await wait('Registro em andamento')
+    console.log('PASS profile change and original draft')
+  }
   await context.setOffline(true)
   await page.reload()
-  await click('Mercado Central · Retomar visita')
+  if(visits)await page.getByRole('button',{name:/Retomar visita/}).click()
+  else await click('Mercado Central · Retomar visita')
   await wait('Fotos de Depois')
   await snap()
   await click('Validar e Salvar Registro')
@@ -123,12 +143,17 @@ try{
   await wait('1 envio pendente')
   assert.deepEqual(await readdir(dir),[])
   if(google){
-    const id=await page.evaluate(async()=>{const {openVault}=await import('/storage.mjs');return (await (await openVault()).next(Date.now())).id})
+    const id=visits?await page.evaluate(async()=>{
+      const db=await (await import('/visitas/sync.mjs')).connectVisit()
+      const v=await db.next(Date.now())
+      db.close()
+      return v.id
+    }):await page.evaluate(async()=>{const {openVault}=await import('/storage.mjs');return (await (await openVault()).next(Date.now())).id})
     console.log('pilot visit',id)
   }
   await context.setOffline(false)
   if(google){
-    await page.getByText('Google confirmou as fotos e o registro na planilha de teste.',{exact:true}).waitFor({timeout:210000})
+    await page.getByText('Google confirmou as fotos e o registro na planilha de teste.',{exact:true}).waitFor({timeout:visits?360000:210000})
     assert(injected)
     assert(writes.length>=10&&writes.every(x=>x==='POST'))
     console.log('PASS mobile Google, 7 captures including Trocas, offline reload, receipt')
@@ -144,7 +169,8 @@ try{
   }
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false)
 
-  await click('Mercado do Parque')
+  if(visits)await select()
+  else await click('Mercado do Parque')
   const file=await page.evaluate(async()=>{
     navigator.mediaDevices.getUserMedia=async()=>{throw new DOMException('blocked','NotAllowedError')}
     const c=document.createElement('canvas')

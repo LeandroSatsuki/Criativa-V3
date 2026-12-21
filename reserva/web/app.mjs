@@ -1,4 +1,4 @@
-import {stores,industries,fresh,group,completed,validQty} from './model.mjs'
+import {stores,industries as sampleIndustries,fresh,group,completed,validQty} from './model.mjs'
 import {openVault} from './storage.mjs'
 import {camera,capture} from './camera.mjs'
 import * as sync from './sync.mjs'
@@ -10,6 +10,9 @@ const labels=['','1. Antes','2. Estoque','3. Depois','4. Trocas','5. Finalizaç�
 const icons=['photo','photo','box','photo','swap','send']
 let v,draft,vault,queue,openCamera,preview,busy=false,generation=0
 let routeStores=stores,routeDate,dayGate
+const industriesFor=()=>v?.assignment?.industries||sampleIndustries
+const keyOf=store=>store?.id||store
+const labelOf=store=>store?.name||store
 let screen='dashboard',returnsChoice=null,nativeFirst=false
 const message=text=>{$('message').textContent=text}
 function el(parent,tag,text='',css=''){
@@ -192,19 +195,21 @@ function route(){
   el(top,'h1','Minha Rota')
   el(top,'small','Selecione o PDV para atendimento','wide')
   const list=el(view,'div','','stores')
-  const choices=draft&&!routeStores.includes(draft.store)?[draft.store,...routeStores]:routeStores
+  const saved=draft?.assignment||draft?.store
+  const choices=draft?[saved,...routeStores.filter(s=>keyOf(s)!==keyOf(saved))]:routeStores
   if(!choices.length)el(list,'p','Nenhuma loja no roteiro de hoje.','card')
-  for(const store of choices){
-    const current=draft?.store===store
+  for(const item of choices){
+    const store=labelOf(item)
+    const current=!!draft&&keyOf(saved)===keyOf(item)
     const b=button(list,store+(current?' · Retomar visita':''),()=>{
-      v=draft||{...fresh(store),routeDate}
+      v=draft||{...fresh(store),routeDate,assignment:item.id?item:undefined}
       navigate('step')
     },'card store')
     b.disabled=!!draft&&!current
     b.replaceChildren()
     icon(el(b,'span','','location'),'pin')
     const info=el(b,'span',store)
-    el(info,'small','Região de teste')
+    el(info,'small',item.id?[item.region,'PDV '+item.id].filter(Boolean).join(' · '):'Região de teste')
     if(current)el(info,'small','Registro em andamento','blue')
     el(b,'span','›','chevron')
   }
@@ -216,7 +221,7 @@ function dashboard(){
   el(copy,'h1','Progresso da visita')
   el(copy,'small',v?.store||'Nenhuma loja selecionada','wide')
   if(v)el(heading,'small','Check-in realizado','pill')
-  const used=v?industries.filter(i=>v.industry===i||group(v,1,i).length):[]
+  const used=v?industriesFor().filter(i=>v.industry===i||group(v,1,i).length):[]
   if(used.length){
     const info=el(view,'div','','card')
     el(info,'small','Empresas nesta visita')
@@ -247,8 +252,8 @@ function dashboard(){
 }
 function available(s){
   if(!v?.step)return false
-  if(s===1&&v.step===1&&!v.industry)return industries.some(i=>!completed(v,i))
-  return s===v.step || (s===5&&v.step===1&&!v.industry&&industries.some(i=>completed(v,i)))
+  if(s===1&&v.step===1&&!v.industry)return industriesFor().some(i=>!completed(v,i))
+  return s===v.step || (s===5&&v.step===1&&!v.industry&&industriesFor().some(i=>completed(v,i)))
 }
 function openStage(s){
   if(busy||!$('camera').hidden||!available(s))return
@@ -273,7 +278,7 @@ function stage(){
   if(s===5){
     const area=el(view,'div','','card summary')
     const grid=el(area,'div','','grid')
-    for(const [label,value] of [['Fotos Total',v.photos.length],['Empresas',industries.filter(name=>completed(v,name)).length],['Loja',v.store]]){
+    for(const [label,value] of [['Fotos Total',v.photos.length],['Empresas',industriesFor().filter(name=>completed(v,name)).length],['Loja',v.store]]){
       const item=el(grid,'div')
       el(item,'small',label)
       el(item,'strong',value)
@@ -291,7 +296,7 @@ function stage(){
   const card=el(view,'div','','card')
   el(card,'small',i?'Indústria selecionada: '+i:'Selecione a indústria')
   const options=el(card,'div','','choices')
-  for(const name of s===1?industries:[i]){
+  for(const name of s===1?industriesFor():[i]){
     const done=completed(v,name)
     const b=button(options,name,()=>work(()=>save({industry:name})),name===i?'chosen':done?'complete':'')
     if(done)b.append(' ✓')
@@ -328,6 +333,13 @@ function stage(){
     button(view,'Validar e Salvar Registro',()=>advance({step:s+1}),'','spark').disabled=!list.length
   }
 }
+function leave(){
+  if(busy||!$('camera').hidden)return
+  if(sync.leaveVisit){
+    queue.pause()
+    void sync.leaveVisit(vault)
+  }else navigate('exit')
+}
 function sidebar(){
   const rail=$('rail')
   rail.replaceChildren()
@@ -342,7 +354,7 @@ function sidebar(){
     button(menu,name,()=>openStage(s),screen==='step'&&v?.step===s?'active':'',icons[s]).disabled=!available(s)
   }
   button(menu,'Sincronizar',()=>panel(false),'','cloud')
-  button(rail,'Sair do teste',()=>navigate('exit'),'logout','exit')
+  button(rail,'Sair do teste',leave,'logout','exit')
 }
 function render(){
   generation++
@@ -378,20 +390,22 @@ function requireDailyRoute(){
     gate.hidden=false
     hint.textContent=text
     retry.disabled=loading
-  },(list,date)=>{
+  },(list,date,name,failed)=>{
+    if(name)document.querySelector('.identity small').textContent='Promotor · '+name
+    if(failed)message('Exibindo o roteiro já confirmado hoje.')
     routeStores=list
     routeDate=date
     gate.hidden=true
     view.hidden=false
     // Keep in-progress inputs and captures intact, even across midnight.
-    if(!draft&&v&&!list.includes(v.store)&&!busy&&$('camera').hidden){
-      v=null
-      screen='route'
+    if(!draft&&v&&!busy&&$('camera').hidden){
+      const item=list.find(s=>keyOf(s)===keyOf(v.assignment||v.store))
+      if(!item){v=null;screen='route'}
+      else{v.store=labelOf(item);v.assignment=item.id?item:undefined;v.routeDate=date}
     }
-    if(!draft&&v)v.routeDate=date
     if(!view.childElementCount||screen==='route'||!v)render()
-  })
-  for(const target of [view,$('rail'),$('leave')]){
+  },sync.routeOptions?.(vault))
+  for(const target of [view,$('rail')]){
     target.addEventListener('click',event=>{
       if(dayGate.current())return
       event.preventDefault()
@@ -404,7 +418,14 @@ function requireDailyRoute(){
 async function start(){
   if(location.hostname!=='127.0.0.1')throw new Error('Somente laboratório local')
   if(sync.startRoutes)return sync.startRoutes({view,el,icon,button,camera,message})
-  vault=await openVault()
+  if(sync.connectVisit){
+    vault=await sync.connectVisit()
+    if(!vault){
+      view.textContent='Abra seu link individual de visitas de teste.'
+      return
+    }
+    screen='route'
+  }else vault=await openVault()
   draft=await vault.active()
   v=draft
   if(draft)screen='route'
@@ -413,8 +434,14 @@ async function start(){
   openCamera=camera($('camera'),queue,onPhoto,message)
   $('settings').onclick=()=>panel(true)
   $('queue').onclick=()=>panel(false)
-  $('leave').onclick=()=>navigate('exit')
-  $('update').onclick=()=>{if(dayGate&&!dayGate.current())return dayGate.refresh();if(!busy&&$('camera').hidden){queue.resume();void status('Status local atualizado.')}}
+  $('leave').onclick=leave
+  $('update').onclick=()=>{
+    if(busy||!$('camera').hidden)return
+    if(dayGate&&!dayGate.current())return dayGate.refresh()
+    queue.resume()
+    if(sync.connectVisit&&screen==='route')return dayGate.refresh(true)
+    void status()
+  }
   window.addEventListener('offline',status)
   window.addEventListener('online',status)
   if(sync.dailyRoute)requireDailyRoute()

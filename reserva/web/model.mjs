@@ -18,12 +18,14 @@ export function completed(v,i) {
   return group(v,1,i).length && group(v,3,i).length && validQty(v.stock[i]) &&
     (v.returns[i]===true ? group(v,4,i).length>0 : v.returns[i]===false && !group(v,4,i).length)
 }
-export function ready(v) {
-  if(!validId(v.id)|| !stores.includes(v.store)|| !Array.isArray(v.photos) ||
-     v.photos.length>242 || new Set(v.photos.map(p=>p.id)).size!==v.photos.length ||
+export function ready(v,assignment) {
+  const allowed=assignment?.industries||industries
+  const storeOK=assignment?v.store===assignment.name:stores.includes(v.store)
+  if(!validId(v.id)|| !storeOK|| !Array.isArray(v.photos) ||
+     v.photos.length>2+120*allowed.length || new Set(v.photos.map(p=>p.id)).size!==v.photos.length ||
      !v.photos.every(p=>validId(p.id)&&validHash(p.hash)&&Number.isInteger(p.step)&&steps[p.step] &&
-       (p.step===0||p.step===5 ? p.industry===null : industries.includes(p.industry)))) return false
-  const used=industries.filter(i=>v.photos.some(p=>p.industry===i))
+       (p.step===0||p.step===5 ? p.industry===null : allowed.includes(p.industry)))) return false
+  const used=allowed.filter(i=>v.photos.some(p=>p.industry===i))
   return group(v,0,null).length===1 && group(v,5,null).length===1 &&
     used.length>0 && used.every(i=>completed(v,i) && [1,2,3,4].every(s=>group(v,s,i).length<=30))
 }

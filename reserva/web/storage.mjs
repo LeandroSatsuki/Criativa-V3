@@ -4,8 +4,8 @@ const result = request => new Promise((resolve,reject)=>{
   request.onsuccess=()=>resolve(request.result)
   request.onerror=()=>reject(request.error)
 })
-export async function openVault(withInvite=false){
-  const request=indexedDB.open('criativa-reserva-laboratorio-v1',withInvite?2:1)
+export async function openVault(withInvite=false,scope=''){
+  const request=indexedDB.open('criativa-reserva-laboratorio-v1'+scope,withInvite?2:1)
   request.onupgradeneeded=event=>{
     if(withInvite)request.result.createObjectStore('access')
     if(event.oldVersion>=1)return
@@ -84,7 +84,7 @@ export async function openVault(withInvite=false){
       for(const field of ['step','industry','stock','returns']) if(field in patch)next[field]=patch[field]
     }),
     finish:v=>change(v,next=>{
-      if(next.state!=='draft'||!ready(next))throw new Error('Confira as etapas da visita.')
+      if(next.state!=='draft'||!ready(next,next.assignment))throw new Error('Confira as etapas da visita.')
       delete next.slot
       Object.assign(next,{state:'pending',end:Date.now(),due:Date.now(),sent:0,failures:0})
     }),
@@ -96,7 +96,7 @@ export async function openVault(withInvite=false){
         next.sent++
         next.due=Date.now()
       }else{
-        if(!ready(next)||receipt.complete!==true||receipt.ids?.length!==next.photos.length ||
+        if(!ready(next,next.assignment)||receipt.complete!==true||receipt.ids?.length!==next.photos.length ||
           !next.photos.every((p,i)=>receipt.ids[i]===p.id))throw new Error('Visita sem confirmação')
         next.state='confirmed'
         delete next.due
@@ -112,7 +112,7 @@ export async function openVault(withInvite=false){
     // One visit at a time. Never scan the photo store or read the payloads.
     prune:(now=Date.now())=>run(true,async(visits,files)=>{
       const v=await result(visits.index('expires').get(IDBKeyRange.upperBound(now)))
-      if(!v||v.state!=='confirmed'||v.sent!==v.photos.length||!ready(v))return false
+      if(!v||v.state!=='confirmed'||v.sent!==v.photos.length||!ready(v,v.assignment))return false
       for(const p of v.photos)files.delete([v.id,p.id])
       visits.delete(v.id)
       return true

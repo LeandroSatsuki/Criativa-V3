@@ -4,6 +4,7 @@ import {getStoresForUser} from '../../netlify/functions/_shared/store-routes.ts'
 
 // Never select D (password), G (telephone), addresses or tax identifiers.
 const columns={
+  INDUSTRIAS:{A:'INDUSTRIAS'},
   PROMOTORES:{A:null,B:'NOME',C:'USUARIO',E:'REGIONAL',F:'ROLE',H:'STATUS'},
   CADASTRO_LOJAS:{A:'IDLOJA',C:'NOMELOJA',J:'REGIONALLOJA',L:'IDPROMOTORRESPONSAVEL',
     M:'SEGUNDA',N:'TERCA',O:'QUARTA',P:'QUINTA',Q:'SEXTA',R:'SABADO',
@@ -42,12 +43,12 @@ export function assigned(person,records,now){
   return {day:routeDay(now.getTime()),name:person.B,stores:list.map(({id,name,region})=>({id,name,region}))}
 }
 const response=(statusCode,data={})=>({statusCode,headers:{'Content-Type':'application/json','Cache-Control':'private, no-store'},body:JSON.stringify(data)})
-export function receiver({allow,until,origin}){
+export function receiver({allow,until,origin},decorate){
   return async event=>{
     const h=event.headers||{}
     const key=h['x-reserva']||''
     if(event.httpMethod!=='POST'||h.origin!==origin||event.body||event.rawQuery||
-      Object.keys(event.queryStringParameters||{}).length||!/^r\.[a-f0-9]{64}$/.test(key)||
+      Object.keys(event.queryStringParameters||{}).length||!(decorate?/^v\.[a-f0-9]{64}$/:/^r\.[a-f0-9]{64}$/).test(key)||
       h['x-route']!=='today'||!(Date.now()<until))return response(403)
     const bound=allow[digest(key)]
     if(!bound)return response(403)
@@ -58,8 +59,10 @@ export function receiver({allow,until,origin}){
       const person=people.find(p=>binding(p)===bound)
       if(!person||!eligible(person)||people.filter(p=>p.A===person.A).length!==1)return response(403)
       const records=await rows(source,'CADASTRO_LOJAS',signal)
+      const route=assigned(person,records,new Date())
+      if(decorate)await decorate(route,person,digest(key),source,signal)
       if(Date.now()>=until)return response(403)
-      return response(200,assigned(person,records,new Date()))
+      return response(200,route)
     }catch{return response(503)}
   }
 }

@@ -1,5 +1,17 @@
 # Criativa Reserva · laboratório local
 
+## Visitas com roteiro real em homologação · 21/12/2026
+
+Use o convite individual de visitas, no caminho /visitas/ do mesmo domínio de consulta. O painel privado Convites.html e os arquivos de texto ficam fora do repositório e do site. Procure pelo nome ou login e copie a mensagem para a conversa individual. O link funciona como credencial. Não publique o painel, não encaminhe a lista e não compartilhe links entre pessoas. Os links antigos de consulta mantêm acesso somente à leitura.
+
+A reserva lê o roteiro, as indústrias e o cadastro pelo servidor. As lojas recebem um comprovante de atribuição vinculado ao convite e à data. A visita guarda esse comprovante para retomar o mesmo PDV após uma troca de dia. O servidor valida a atribuição e os comprovantes de foto antes de concluir. O envio usa exclusivamente a entrada do Google de homologação. O cadastro oficial não recebe escritas. A aba RELATORIO_VISITAS do laboratório ganhou nove colunas de E a M para os dois IDs, data do roteiro, início e fim em UTC, indústrias, estoque, trocas e quantidade de fotos.
+
+O armazenamento local é separado por convite. Ao sair ou trocar de conta, reabra o link original para continuar o rascunho ou a fila anterior. Mantenha o Chrome aberto até a confirmação. A execução em segundo plano depende do aparelho. Convites vencidos precisam de renovação antes de enviar. Preserve tokens, vínculos e a chave de assinatura da reserva ao renovar ou implantar. O acesso pode continuar offline com o roteiro já confirmado até a virada do dia ou o vencimento. Use somente imagens de teste. Registre as visitas oficiais no aplicativo de produção.
+
+No Node 24, use buildVisits(dir,readAllow,allow,until) de pilot/build-visits.mjs. O mapa readAllow preserva os convites de consulta. O mapa allow vincula o digest do novo token pessoal com prefixo v. e 32 bytes aleatórios em hexadecimal ao mesmo binding de cadastro. Emita os arquivos com invitations em pilot/invitations.mjs, em uma pasta privada fora do site. Além da variável de leitura, configure RESERVA_FIELD_INGRESS e RESERVA_FIELD_SIGN exclusivamente nas funções da branch roteiros do laboratório. Obtenha a primeira credencial na origem de homologação e valide o acesso. Uma leitura da configuração do Netlify pode devolver valores mascarados. Confirme a separação da pasta, da planilha, do worker e da fila em relação à produção antes de testar o envio.
+
+Execute node pilot/visits-check.mjs para validar vínculos sem tráfego externo. No teste de Chrome com escrita em homologação, defina RESERVA_VISITS_TEST=1, RESERVA_PREVIEW com a origem do domínio de consulta sem barra final e RESERVA_GOOGLE_TEST com o caminho da configuração de visitas privada. Use test.mjs com o caminho do Playwright. A execução gera uma visita sintética de sete fotos no Google de teste, com troca de perfil, recuperação do rascunho, recarga offline e falha simulada de rede.
+
 ## Consulta de roteiros reais · 21/12/2026
 
 O endereço fixo da reserva para consultas é https://roteiros--criativa-reserva-7m42.netlify.app. Abra no Chrome com o convite pessoal. O acesso permite consultar apenas o roteiro diário daquele promotor e testar a prévia da câmera. Os PDVs são cartões informativos. Registre visitas no app oficial. O piloto anterior de envio fictício permanece em outra origem.

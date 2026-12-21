@@ -1,5 +1,12 @@
 # CHANGELOG
 
+## [2026-12-21] — Visitas da reserva com roteiro real em homologação
+
+- Nova área de visitas com convites pessoais por link e painel local para copiar a mensagem. Os convites anteriores mantêm acesso somente à consulta. A versão oficial ficou inalterada.
+- Integração de PDV, roteiro, indústrias e promotor com a captura, o estoque, as trocas e a saída. Vínculo validado no servidor e rascunhos separados por convite. Destino exclusivo de homologação com nove campos adicionais na planilha.
+- Correção da credencial mascarada do laboratório. O primeiro ensaio interrompido deixou seis imagens de teste sem linha de conclusão. No ensaio completo, sete arquivos com recibos válidos e uma linha na planilha em 40,9 s a partir do primeiro processamento no Google.
+- Testes no Chrome com imagens sintéticas, mudança de perfil, modo offline e retomada automática. Teste físico do fluxo integrado ainda pendente.
+
 ## [2026-12-21] — Consulta individual de roteiros na reserva
 
 - Endereço fixo de homologação com convites individuais temporários. Leitura de lojas e atribuições reais sem login no sistema oficial e sem registro de visitas, fotos ou alterações nas planilhas.
