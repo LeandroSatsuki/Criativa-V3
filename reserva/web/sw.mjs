@@ -1,5 +1,5 @@
 // One immutable shell per build. Never cache photographs or the receiver.
-const version='reserva-shell-1'
+const version='reserva-shell-3'
 const paths=['/','/style.css','/app.mjs','/model.mjs','/storage.mjs','/camera.mjs','/sync.mjs']
 self.addEventListener('install',e=>e.waitUntil(caches.open(version).then(c=>c.addAll(paths))))
 self.addEventListener('activate',e=>e.waitUntil((async()=>{

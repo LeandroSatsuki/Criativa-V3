@@ -10,7 +10,8 @@ O receptor mantém as imagens de teste em `%LOCALAPPDATA%/CriativaReservaDados`,
 
 ## Fluxo
 
-- A abertura consulta apenas o índice do rascunho. A fachada inicia a visita. Escolha uma ou ambas as indústrias fictícias, registre antes, estoque, depois, trocas e saída. Voltar às lojas preserva o registro.
+- A reserva reproduz o layout de campo com cabeçalho e cartões da operação, barra lateral no computador, Minha Rota, Capturar Fachada e Progresso da visita. As opções do laboratório e o aviso de homologação diferenciam esta cópia do sistema oficial. Não há sessão real. O piloto ainda usa etapas sequenciais e exige a quantidade de estoque.
+- A abertura consulta apenas o índice do rascunho. A fachada cria o rascunho. Toque em Confirmar e Iniciar para abrir o painel. Aguarde o retorno ao painel após salvar cada etapa. Escolha uma ou ambas as indústrias fictícias, registre antes, estoque, depois, trocas e saída. Voltar às lojas preserva o registro.
 - Um JPEG por chave composta de visita e foto. A foto e a atualização de etapa são gravadas na mesma transação IndexedDB. O app confere o tamanho antes de concluir. Uma revisão e uma restrição de rascunho único protegem contra sobreposição. Nenhum texto base64 de imagem entra no rascunho.
 - A câmera integrada tem limite de espera e libera as faixas de vídeo. A alternativa por arquivo fica na mesma tela. A versão de laboratório não altera automaticamente as permissões ou a escolha de câmera.
 - Após o primeiro carregamento completo e instalação do service worker, a tela pode reabrir sem rede. Ao mudar os arquivos web, incremente a versão do cache em sw.mjs. Não há ativação forçada sobre abas abertas.
@@ -22,7 +23,7 @@ O receptor mantém as imagens de teste em `%LOCALAPPDATA%/CriativaReservaDados`,
 
 Execute `node test.mjs caminho/para/playwright/index.mjs` com Chrome instalado. Se Playwright estiver disponível no projeto de testes, basta `node test.mjs`. Use a variável CHROME_FAKE_DEVICE=1 para substituir os quadros determinísticos pelo dispositivo virtual do Chrome. O teste usa perfil descartável, porta aleatória e pasta temporária própria.
 
-Em 21/12/2026 o fluxo automatizado incluiu cinco fotos, recarga offline, reconexão, recebimento local, permissão negada com entrada por arquivo, gravação abortada, revisão obsoleta, recibo incompleto e resposta perdida. A simulação cobre 30 dias com 1.020 objetos binários de 100.000 bytes e recibos simulados, além de uma pendência de quatro fotos. O teste não mede a RAM total do aparelho. A câmera virtual do Chrome apresentou falhas intermitentes de abertura durante o desenvolvimento e passou na repetição. A causa ainda não está confirmada.
+Em 21/12/2026 o fluxo automatizado incluiu seis fotos, paginação de uma imagem por vez, recarga offline, reconexão, recebimento local, permissão negada com entrada por arquivo, gravação abortada, revisão obsoleta, recibo incompleto e resposta perdida. A simulação cobre 30 dias com 1.020 objetos binários de 100.000 bytes e recibos simulados, além de uma pendência de quatro fotos. O teste não mede a RAM total do aparelho. A câmera virtual do Chrome apresentou falhas intermitentes de abertura durante o desenvolvimento e passou na repetição. A causa ainda não está confirmada.
 
 ## Antes de um piloto
 

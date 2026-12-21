@@ -1,5 +1,11 @@
 # CHANGELOG
 
+## [2026-12-21] — Layout de campo na reserva
+
+- Cabeçalho, rota, fachada, painel de etapas e saída seguem o visual do aplicativo oficial com HTML, CSS e ícones locais.
+- Galeria paginada com uma prévia por vez. Validada a retomada offline após a conclusão da gravação.
+- Roteiro de teste, etapas sequenciais e integrações isoladas permanecem próprios da homologação.
+
 ## [2026-12-21] — Reserva local em homologação
 
 - Protótipo independente na pasta reserva, com roteiro fictício e receptor limitado a 127.0.0.1.

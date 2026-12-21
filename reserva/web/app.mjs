@@ -1,18 +1,48 @@
-import {stores,industries,steps,fresh,group,completed,validQty} from './model.mjs'
+import {stores,industries,fresh,group,completed,validQty} from './model.mjs'
 import {openVault} from './storage.mjs'
 import {camera,capture} from './camera.mjs'
 import {schedule} from './sync.mjs'
 
 const $=id=>document.getElementById(id)
 const view=$('view')
-let v, draft, vault, queue, openCamera, preview, busy=false, generation=0
+const titles=['Capturar Fachada','Fotos de Antes','Check de Estoque','Fotos de Depois','Trocas e Avarias','Finalizar Visita']
+const labels=['','1. Antes','2. Estoque','3. Depois','4. Trocas','5. Finalização da Visita']
+const icons=['photo','photo','box','photo','swap','send']
+let v,draft,vault,queue,openCamera,preview,busy=false,generation=0
+let screen='dashboard',returnsChoice=null,nativeFirst=false
 const message=text=>{$('message').textContent=text}
+function el(parent,tag,text='',css=''){
+  const node=document.createElement(tag)
+  node.textContent=text
+  node.className=css
+  parent.append(node)
+  return node
+}
+function icon(node,id){
+  const ns='http://www.w3.org/2000/svg'
+  const svg=document.createElementNS(ns,'svg')
+  svg.setAttribute('viewBox','0 0 24 24')
+  svg.setAttribute('aria-hidden','true')
+  const use=document.createElementNS(ns,'use')
+  use.setAttribute('href','#'+id)
+  svg.append(use)
+  node.prepend(svg)
+}
+function button(parent,label,fn,css='',glyph){
+  const b=el(parent,'button',label,css)
+  b.setAttribute('aria-label',label)
+  b.onclick=fn
+  if(glyph)icon(b,glyph)
+  return b
+}
 async function status(text){
   $('network').textContent=navigator.onLine?'Conectado':'Sem conexão'
   if(typeof text==='string')$('sync').textContent=text
   try{
     const n=await vault.pending()
     $('count').textContent=n===1?'1 envio pendente':n+' envios pendentes'
+    $('badge').hidden=!n
+    $('badge').textContent=n>9?'9+':String(n)
   }catch{$('count').textContent='Fila indisponível'}
 }
 async function work(action){
@@ -39,135 +69,302 @@ async function save(patch,photo){
 function onPhoto(source){
   return work(async()=>{
     const photo=await capture(source,v.store)
-    const patch=v.step===0?{step:1}:{}
+    const patch={}
     if(v.step===2)patch.stock={...v.stock,[v.industry]:$('quantity').value}
     await save(patch,photo)
     message('Foto salva neste aparelho.')
   })
 }
-function el(tag,text,css=''){
-  const node=document.createElement(tag)
-  node.textContent=text
-  node.className=css
-  view.append(node)
-  return node
+function navigate(next){
+  if(busy||!$('camera').hidden)return
+  screen=next
+  returnsChoice=null
+  message('')
+  render()
 }
-function button(label,fn,css=''){
-  const btn=el('button',label,css)
-  btn.setAttribute('aria-label',label)
-  btn.onclick=fn
-  return btn
+function advance(patch){
+  return work(async()=>{
+    await save(patch)
+    screen='dashboard'
+    returnsChoice=null
+  })
 }
-const go=(text,patch)=>button(text,()=>work(()=>save(patch)))
-function home(){v=null;message('');render()}
-
-function photos(){
-  const list=group(v)
-  const limit=[0,5].includes(v.step)?1:30
-  if(list.length){
-    const img=el('img','')
-    img.alt='Última foto salva'
-    const stamp=generation
-    vault.photo(v,list.at(-1)).then(blob=>{
+function back(fn){button(view,'Voltar',fn,'back','back')}
+function panel(settings){
+  if(busy||!$('camera').hidden)return
+  const details=$('details')
+  details.replaceChildren()
+  if(settings){
+    $('panelTitle').textContent='Preferências do aparelho'
+    const label=el(details,'label','Usar câmera do aparelho por padrão','row')
+    const input=el(label,'input')
+    input.type='checkbox'
+    input.checked=nativeFirst
+    input.onchange=()=>{
+      nativeFirst=input.checked
+      try{localStorage.setItem('reserva-native',String(nativeFirst))}catch{}
+      for(const node of document.querySelectorAll('.capture'))node.classList.toggle('native',nativeFirst)
+    }
+  }else{
+    $('panelTitle').textContent='Envios pendentes'
+    const report=el(details,'p',$('count').textContent,'card')
+    button(details,'Atualizar status',async()=>{
+      await status()
+      report.textContent=$('count').textContent
+      queue.resume()
+    })
+  }
+  $('panel').showModal()
+}
+function picker(parent,box=false){
+  const node=el(parent,'div','', 'capture'+(nativeFirst?' native':''))
+  const btn=button(node,box?'Abrir câmera':'Adicionar foto',openCamera,box?'frame':'add',box?'photo':'plus')
+  if(box)btn.lastChild.remove()
+  const label=el(node,'label','Usar câmera do aparelho','file')
+  const input=el(label,'input')
+  input.type='file'
+  input.accept='image/*'
+  input.setAttribute('capture','environment')
+  input.onchange=()=>{
+    const file=input.files?.[0]
+    input.value=''
+    if(file)void onPhoto(file)
+  }
+}
+function image(parent,list,box){
+  const img=el(parent,'img','',box?'frame':'preview')
+  let index=list.length-1,previous,recent,page
+  if(!box){
+    const controls=el(parent,'div','','row pager')
+    previous=button(controls,'Anteriores',()=>show(index-1),'','back')
+    page=el(controls,'small')
+    recent=button(controls,'Recentes',()=>show(index+1),'','back')
+  }
+  function show(position){
+    const stamp=++generation
+    index=position
+    if(page){
+      page.textContent=(index+1)+'/'+list.length
+      previous.disabled=index===0
+      recent.disabled=index===list.length-1
+    }
+    if(preview)URL.revokeObjectURL(preview)
+    preview=null
+    img.removeAttribute('src')
+    img.alt='Foto '+(index+1)+' de '+list.length
+    vault.photo(v,list[index]).then(blob=>{
       if(stamp!==generation)return
       if(!blob){message('Imagem indisponível. Registro preservado.');return}
       preview=URL.createObjectURL(blob)
       img.src=preview
     }).catch(()=>{if(stamp===generation)message('Não foi possível abrir a prévia.')})
-    el('p',list.length===1?'1 foto salva':list.length+' fotos salvas')
   }
-  if(list.length<limit){
-    button('Abrir câmera',openCamera)
-    const label=el('label','Usar câmera do aparelho','file secondary')
-    const input=document.createElement('input')
-    input.type='file'
-    input.accept='image/*'
-    input.setAttribute('capture','environment')
-    input.onchange=()=>{
-      const file=input.files?.[0]
-      input.value=''
-      if(file)void onPhoto(file)
-    }
-    label.append(input)
+  show(index)
+}
+function photos(parent,description){
+  const list=group(v)
+  if(!description){
+    if(list.length)image(parent,list,true)
+    else picker(parent,true)
+    return
+  }
+  const card=el(parent,'div','','card attach')
+  const info=el(card,'div')
+  el(info,'small','Anexar fotos')
+  el(info,'p',description)
+  if(list.length<30)picker(card)
+  if(list.length)image(card,list,false)
+}
+function route(){
+  back(()=>{v=draft;navigate(draft&&!draft.step?'step':'dashboard')})
+  const top=el(view,'div','','center')
+  icon(el(top,'div','','mark big'),'logo')
+  el(top,'h1','Minha Rota')
+  el(top,'small','Selecione o PDV para atendimento','wide')
+  const list=el(view,'div','','stores')
+  for(const store of stores){
+    const current=draft?.store===store
+    const b=button(list,store+(current?' · Retomar visita':''),()=>{
+      v=draft||fresh(store)
+      navigate('step')
+    },'card store')
+    b.disabled=!!draft&&!current
+    b.replaceChildren()
+    icon(el(b,'span','','location'),'pin')
+    const info=el(b,'span',store)
+    el(info,'small','Região de teste')
+    if(current)el(info,'small','Registro em andamento','blue')
+    el(b,'span','›','chevron')
   }
 }
-
+function dashboard(){
+  if(v)back(()=>navigate('route'))
+  const heading=el(view,'div','','row')
+  const copy=el(heading,'div')
+  el(copy,'h1','Progresso da visita')
+  el(copy,'small',v?.store||'Nenhuma loja selecionada','wide')
+  if(v)el(heading,'small','Check-in realizado','pill')
+  const used=v?industries.filter(i=>v.industry===i||group(v,1,i).length):[]
+  if(used.length){
+    const info=el(view,'div','','card')
+    el(info,'small','Empresas nesta visita')
+    el(info,'h3',used.filter(i=>completed(v,i)).length+'/'+used.length+' fluxos concluídos')
+    el(info,'p',used.join(', '))
+  }
+  const grid=el(view,'div','','grid')
+  if(!v){
+    const start=button(grid,'Selecionar Loja',()=>navigate('route'),'select','pin')
+    start.lastChild.remove()
+    const bottom=el(start,'div')
+    el(bottom,'strong','Selecionar Loja')
+    el(bottom,'small','Clique para ver as lojas disponíveis')
+    return
+  }
+  for(let s=1;s<=5;s++){
+    const done=s<5 && (v.step===5||(!v.industry&&used.length>0)||s<v.step)
+    const count=s<4?group(v,s,v.industry||used.at(-1)).length:0
+    const btn=button(grid,labels[s],()=>openStage(s),'card stage'+(done?' done':''))
+    btn.disabled=!available(s)
+    btn.replaceChildren()
+    icon(el(btn,'span','','symbol s'+s),icons[s])
+    if(done)el(btn,'span','✓','tick')
+    const bottom=el(btn,'div')
+    el(bottom,'small',labels[s])
+    el(bottom,'strong',count?count+' fotos':done?'Concluído':'Pendente')
+  }
+}
+function available(s){
+  if(!v?.step)return false
+  if(s===1&&v.step===1&&!v.industry)return industries.some(i=>!completed(v,i))
+  return s===v.step || (s===5&&v.step===1&&!v.industry&&industries.some(i=>completed(v,i)))
+}
+function openStage(s){
+  if(busy||!$('camera').hidden||!available(s))return
+  if(s!==v.step)return work(async()=>{await save({step:s});screen='step'})
+  navigate('step')
+}
+function stage(){
+  const s=v.step,i=v.industry,list=group(v)
+  back(()=>navigate(s?'dashboard':'route'))
+  if(!s){
+    const top=el(view,'div','','center')
+    el(top,'h2',titles[s])
+    el(top,'small','Tire uma foto da frente da loja para iniciar')
+    const area=el(view,'div','','facade')
+    photos(area)
+    button(area,'Confirmar e Iniciar',()=>advance({step:1})).disabled=!list.length
+    return
+  }
+  const heading=el(view,'div','','row')
+  el(heading,'h2',titles[s])
+  if(s===1||s===3)el(heading,'small',list.length+'/30 Fotos')
+  if(s===5){
+    const area=el(view,'div','','card summary')
+    const grid=el(area,'div','','grid')
+    for(const [label,value] of [['Fotos Total',v.photos.length],['Empresas',industries.filter(name=>completed(v,name)).length],['Loja',v.store]]){
+      const item=el(grid,'div')
+      el(item,'small',label)
+      el(item,'strong',value)
+    }
+    el(area,'small','Foto de saída','center')
+    photos(area)
+    button(area,'Registro da Saída',()=>work(async()=>{
+      await vault.finish(v)
+      draft=v=null
+      screen='route'
+      message('Visita salva. O envio ao laboratório é automático.')
+    })).disabled=!list.length
+    return
+  }
+  const card=el(view,'div','','card')
+  el(card,'small',i?'Indústria selecionada: '+i:'Selecione a indústria')
+  const options=el(card,'div','','choices')
+  for(const name of s===1?industries:[i]){
+    const done=completed(v,name)
+    const b=button(options,name,()=>work(()=>save({industry:name})),name===i?'chosen':done?'complete':'')
+    if(done)b.append(' ✓')
+    b.disabled=!!done||name===i||!!list.length
+  }
+  if(s===1)el(card,'small','Cada indústria precisa concluir Antes, Depois e Trocas.')
+  if(!i)return
+  if(s===2){
+    const label=el(card,'label',i,'row')
+    const qty=el(label,'input')
+    qty.id='quantity'
+    qty.placeholder='Qtd'
+    qty.inputMode='numeric'
+    qty.maxLength=6
+    qty.value=v.stock[i]||''
+    photos(view,'Foto opcional do estoque de '+i+'.')
+    button(view,'Salvar Registros de Estoque',()=>{
+      if(!validQty(qty.value))return message('Informe a quantidade em números.')
+      return advance({stock:{...v.stock,[i]:qty.value},step:3})
+    })
+  }else if(s===4){
+    const box=el(view,'div','','card center')
+    icon(el(box,'div','','symbol s4'),'swap')
+    el(box,'h3','Houve trocas ou avarias ('+i+')?')
+    const answers=el(box,'div','','choices')
+    if(list.length)returnsChoice=true
+    for(const answer of [true,false]){
+      button(answers,answer?'Sim':'Não',()=>{returnsChoice=answer;render()},returnsChoice===answer?'chosen':'').disabled=!!list.length
+    }
+    if(returnsChoice)photos(view,'Fotos das trocas de '+i+'.')
+    button(view,'Salvar e Continuar',()=>advance({returns:{...v.returns,[i]:returnsChoice},industry:null,step:1})).disabled=returnsChoice===null||returnsChoice&&!list.length
+  }else{
+    photos(view,'Registre a situação '+(s===1?'inicial':'final')+' de '+i+'.')
+    button(view,'Validar e Salvar Registro',()=>advance({step:s+1}),'','spark').disabled=!list.length
+  }
+}
+function sidebar(){
+  const rail=$('rail')
+  rail.replaceChildren()
+  const brand=el(rail,'div','','brand')
+  icon(brand,'logo')
+  el(el(brand,'strong','Criativa'),'small','Com. e Representações')
+  const menu=el(rail,'div','','menu')
+  button(menu,'Início',()=>{if(!busy&&$('camera').hidden){v=draft;navigate(draft&&!draft.step?'route':'dashboard')}},screen==='dashboard'?'active':'','home')
+  button(menu,'Seleção de Loja',()=>navigate('route'),screen==='route'?'active':'','pin')
+  for(const [idx,name] of ['Antes','Estoque','Depois','Trocas','Finalização'].entries()){
+    const s=idx+1
+    button(menu,name,()=>openStage(s),screen==='step'&&v?.step===s?'active':'',icons[s]).disabled=!available(s)
+  }
+  button(menu,'Sincronizar',()=>panel(false),'','cloud')
+  button(rail,'Sair do teste',()=>navigate('exit'),'logout','exit')
+}
 function render(){
   generation++
   if(preview)URL.revokeObjectURL(preview)
   preview=null
   view.replaceChildren()
+  view.className=screen
+  $('title').textContent=screen==='route'?'Seleção de Unidade':screen==='dashboard'?'Processo da Visita':'Operação de Campo'
+  document.body.classList.toggle('exited',screen==='exit')
+  sidebar()
+  if(screen==='dashboard')dashboard()
+  else if(screen==='route')route()
+  else if(screen==='step')stage()
+  else{
+    icon(el(view,'div','','mark big'),'logo')
+    el(view,'h1','Criativa')
+    button(view,'Entrar no teste',()=>{v=draft;navigate(draft&&!draft.step?'route':'dashboard')})
+  }
   void status()
-  if(!v){
-    el('small','Roteiro de teste')
-    el('h1','Suas lojas')
-    for(const store of stores){
-      const current=draft?.store===store
-      const btn=button(store+(current?' · Retomar visita':''),()=>{
-        v=draft||fresh(store)
-        message('')
-        render()
-      },'store')
-      btn.disabled=!!draft&&!current
-    }
-    if(draft)el('p','Retome a visita em andamento para concluir o registro.')
-    return
-  }
-  el('small',v.store)
-  const i=v.industry
-  if(v.step===1&&!i){
-    el('h1','Escolha a indústria')
-    for(const name of industries){
-      if(!completed(v,name))go(name,{industry:name})
-    }
-    if(industries.some(name=>completed(v,name)))go('Ir para saída',{step:5})
-  }else{
-    el('h1',steps[v.step]+(i?' · '+i:''))
-    const hasPhoto=group(v).length>0
-    if(v.step===0){
-      el('p','Fotografe a fachada para iniciar a visita.')
-      photos()
-    }else if(v.step===2){
-      const label=el('label','Quantidade em estoque')
-      const qty=el('input','')
-      qty.id='quantity'
-      label.htmlFor=qty.id
-      qty.inputMode='numeric'
-      qty.maxLength=6
-      qty.value=v.stock[i]||''
-      el('p','Foto opcional')
-      photos()
-      button('Salvar estoque',()=>{
-        if(!validQty(qty.value))return message('Informe a quantidade em números.')
-        void work(()=>save({stock:{...v.stock,[i]:qty.value},step:3}))
-      })
-    }else if(v.step===4){
-      if(!hasPhoto)go('Sem trocas',{returns:{...v.returns,[i]:false},industry:null,step:1})
-      el('p','Se houver trocas, fotografe os produtos.')
-      photos()
-      if(hasPhoto)go('Salvar trocas',{returns:{...v.returns,[i]:true},industry:null,step:1})
-    }else if(v.step===5){
-      el('p',v.photos.length+' fotos na visita. '+(hasPhoto?'Confira e finalize.':'Registre a saída.'))
-      photos()
-      if(hasPhoto)button('Finalizar visita',()=>work(async()=>{
-        await vault.finish(v)
-        draft=v=null
-        message('Visita salva. O envio ao laboratório é automático.')
-      }))
-    }else{
-      photos()
-      if(hasPhoto)go('Continuar',{step:v.step+1})
-    }
-  }
-  button('Voltar às lojas',home,'secondary')
+  window.scrollTo(0,0)
 }
-
 async function start(){
   if(location.hostname!=='127.0.0.1')throw new Error('Somente laboratório local')
   vault=await openVault()
   draft=await vault.active()
+  v=draft
+  if(draft)screen='route'
+  try{nativeFirst=localStorage.getItem('reserva-native')==='true'}catch{}
   queue=schedule(vault,status)
   openCamera=camera($('camera'),queue,onPhoto,message)
+  $('settings').onclick=()=>panel(true)
+  $('queue').onclick=()=>panel(false)
+  $('leave').onclick=()=>navigate('exit')
+  $('update').onclick=()=>{if(!busy&&$('camera').hidden){queue.resume();void status('Status local atualizado.')}}
   window.addEventListener('offline',status)
   window.addEventListener('online',status)
   render()
