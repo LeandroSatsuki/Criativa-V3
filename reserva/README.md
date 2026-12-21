@@ -1,5 +1,15 @@
 # Criativa Reserva · laboratório local
 
+## Consulta de roteiros reais · 21/12/2026
+
+O endereço fixo da reserva para consultas é https://roteiros--criativa-reserva-7m42.netlify.app. Abra no Chrome com o convite pessoal. O acesso permite consultar apenas o roteiro diário daquele promotor e testar a prévia da câmera. Os PDVs são cartões informativos. Registre visitas no app oficial. O piloto anterior de envio fictício permanece em outra origem.
+
+O primeiro acesso do dia exige internet e resposta datada de Brasília. O botão de atualização refaz a consulta. Apenas o último roteiro confirmado do convite permanece disponível offline no dia. O acesso offline não detecta desativação remota até a próxima verificação online ou vencimento. Use Sair da consulta em aparelho compartilhado. Quem tiver o convite poderá ver o roteiro correspondente até o vencimento, portanto não compartilhe a pasta de convites. A câmera só abre por toque. As permissões são geridas pelo navegador por origem.
+
+Para montar a versão de consulta use Node 24, pilot/build-routes.mjs e buildRoutes(pastaNova,allow,until). O mapa allow relaciona digest('r.' + 32 bytes aleatórios em hexadecimal por pessoa) a binding(pessoa) do módulo pilot/roster.mjs. Use apenas pessoas elegíveis e IDs únicos. until é o vencimento do piloto em milissegundos. Guarde os convites fora do Git. O build inclui a regra de seleção do app oficial e somente uma função de leitura. A variável RESERVA_ROUTE_SOURCE deve estar no escopo de funções apenas da branch roteiros do site de laboratório. Publique public e functions do diretório gerado usando o alias roteiros, sem publicar no site principal. Atualize os vínculos após mudanças de equipe ou login.
+
+Valide com node pilot/roster-check.mjs. O teste pilot/roster-test.mjs recebe o caminho do Playwright e a variável RESERVA_ROUTE_TEST apontando para um JSON privado com invite e tokens por vínculo. Usa Chrome temporário, duas consultas reais, câmera simulada e troca de identidade sem gravar no Google.
+
 ## Roteiro diário e retomada no piloto Google · 21/12/2026
 
 Use o novo convite privado. Cada preview possui seu próprio armazenamento. Antes de trocar de endereço, confira o envio dos registros no endereço anterior. Os previews anteriores e o aplicativo oficial permanecem inalterados.

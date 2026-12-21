@@ -123,7 +123,13 @@ function panel(settings){
 function picker(parent,box=false){
   const node=el(parent,'div','', 'capture'+(nativeFirst?' native':''))
   const btn=button(node,box?'Abrir câmera':'Adicionar foto',openCamera,box?'frame':'add',box?'photo':'plus')
-  if(box)btn.lastChild.remove()
+  if(box){
+    btn.lastChild.remove()
+    if(v.step===0&&!nativeFirst)navigator.permissions?.query({name:'camera'}).then(p=>{
+      if(node.isConnected&&p.state==='prompt')el(node,'p','Quando o Chrome perguntar, escolha “Permitir ao acessar o site”.')
+      if(node.isConnected&&p.state==='denied')node.classList.add('native')
+    }).catch(()=>{})
+  }
   const label=el(node,'label','Usar câmera do aparelho','file')
   const input=el(label,'input')
   input.type='file'
@@ -397,6 +403,7 @@ function requireDailyRoute(){
 }
 async function start(){
   if(location.hostname!=='127.0.0.1')throw new Error('Somente laboratório local')
+  if(sync.startRoutes)return sync.startRoutes({view,el,icon,button,camera,message})
   vault=await openVault()
   draft=await vault.active()
   v=draft

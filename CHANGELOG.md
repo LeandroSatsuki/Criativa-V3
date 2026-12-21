@@ -1,5 +1,11 @@
 # CHANGELOG
 
+## [2026-12-21] — Consulta individual de roteiros na reserva
+
+- Endereço fixo de homologação com convites individuais temporários. Leitura de lojas e atribuições reais sem login no sistema oficial e sem registro de visitas, fotos ou alterações nas planilhas.
+- Comparação de 29 perfis ativos em sete dias com a regra oficial, incluindo PDVs compartilhados. As 203 comparações coincidiram. Perfis inativos e de supervisão excluídos.
+- Orientação de permissão junto ao teste de câmera. Prévia somente por toque e encerramento ao fechar. Chrome validado em perfil temporário com câmera simulada, autorização, bloqueio, recarga offline, mudança de dia e troca de perfil. Validação física desta versão pendente.
+
 ## [2026-12-21] — Roteiro diário e retomada da reserva Google
 
 - Novo preview isolado. A primeira entrada do dia exige confirmação online do roteiro de teste pela data de Brasília. A reabertura offline no mesmo dia continua disponível. Rascunhos, fotos e envios ficam separados da atualização do roteiro.
