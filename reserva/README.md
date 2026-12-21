@@ -1,5 +1,18 @@
 # Criativa Reserva · laboratório local
 
+## Piloto HTTPS no celular
+
+[Abrir a reserva no Chrome](https://6b2972a063da1fe3b489feff--criativa-reserva-7m42.netlify.app/) ou escanear [o QR local](reserva-qr.png). Este preview é público e isolado. Nenhuma conta é necessária. Não utilize imagens reais. Não substitua o atalho oficial.
+
+1. Aguarde “Pronto para uso offline” na primeira abertura.
+2. Selecione uma loja fictícia, fotografe a fachada, confirme e percorra as etapas. A quantidade de estoque é obrigatória neste piloto.
+3. Depois de salvar uma etapa, desligue a rede e reabra o mesmo endereço no mesmo navegador. Retome a visita e registre a saída. Ao reconectar, mantenha a página aberta para concluir a simulação.
+4. As imagens de teste ficam só no navegador. O simulador relê e confere cada imagem, sem enviar arquivos. Registros confirmados na simulação tornam-se elegíveis para limpeza local após 24 h.
+
+O projeto Netlify separado criativa-reserva-7m42 serve apenas os arquivos estáticos gerados por node mobile.mjs em uma pasta nova. O acesso público se aplica ao projeto de teste, sem associação com Git ou APIs reais. Não publique esta pasta de trabalho inteira. Um novo preview muda a origem e não herda os dados do anterior. Para validar a URL publicada use RESERVA_PREVIEW com o endereço sem barra final e execute o teste de navegador descrito abaixo.
+
+## Ambiente de desenvolvimento local
+
 Este protótipo atende uma pessoa fictícia no computador de desenvolvimento. Use apenas imagens de teste. Não aponte um instalador, domínio ou atalho de campo para esta versão.
 
 ## Iniciar

@@ -8,11 +8,15 @@ const {chromium}=process.argv[2]?await import(pathToFileURL(process.argv[2]).hre
 const dir=await mkdtemp(join(tmpdir(),'reserva-'))
 const server=laboratory(dir)
 await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve))
-const origin='http://127.0.0.1:'+server.address().port
+const mobile=process.env.RESERVA_PREVIEW
+if(mobile)assert(/^https:\/\/[a-f0-9]{24}--criativa-reserva-7m42[.]netlify[.]app$/.test(mobile))
+const origin=mobile||'http://127.0.0.1:'+server.address().port
 let browser
 try{
   browser=await chromium.launch({channel:'chrome',args:['--use-fake-device-for-media-stream','--use-fake-ui-for-media-stream']})
-  const context=await browser.newContext({viewport:{width:360,height:660}})
+  const context=await browser.newContext({viewport:{width:360,height:660},isMobile:!!mobile,hasTouch:!!mobile})
+  const writes=[]
+  context.on('request',r=>{if(r.method()!=='GET')writes.push(r.method())})
   await context.grantPermissions(['camera'],{origin})
   if(!process.env.CHROME_FAKE_DEVICE)await context.addInitScript(()=>{
     // Deterministic frames, with no physical camera access.
@@ -67,6 +71,7 @@ try{
   await wait('Progresso da visita')
   await click('Selecionar Loja')
   await page.waitForFunction(()=>navigator.serviceWorker.controller!==null)
+  if(mobile)await wait('Pronto para uso offline')
   await click('Mercado Central')
   await click('Voltar')
   await click('Mercado Central')
@@ -103,10 +108,16 @@ try{
   await wait('1 envio pendente')
   assert.deepEqual(await readdir(dir),[])
   await context.setOffline(false)
-  await wait('Visita recebida no laboratório.')
-  const [id]=await readdir(dir)
-  assert.equal((await readdir(join(dir,id))).length,7)
-  console.log('PASS camera, stock, offline reload, resume, local receiver')
+  if(mobile){
+    await wait('Simulação concluída. Fotos conferidas neste aparelho.')
+    assert.deepEqual(writes,[])
+    console.log('PASS mobile HTTPS, offline reload, six captures, simulated queue, zero external writes')
+  }else{
+    await wait('Visita recebida no laboratório.')
+    const [id]=await readdir(dir)
+    assert.equal((await readdir(join(dir,id))).length,7)
+    console.log('PASS camera, stock, offline reload, resume, local receiver')
+  }
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false)
 
   await click('Mercado do Parque')
@@ -121,6 +132,10 @@ try{
   await page.locator('input[type=file]').setInputFiles({name:'fixture.jpg',mimeType:'image/jpeg',buffer:Buffer.from(file,'base64')})
   await wait('Foto salva neste aparelho.')
   console.log('PASS permission denied, alternative file capture')
+  if(mobile){
+    assert.deepEqual(writes,[])
+    assert.deepEqual(errors,[])
+  }else{
   await page.goto(origin+'/style.css') // Isolate DB tests from the running scheduler.
   const metrics=await page.evaluate(async()=>{
     const {openVault}=await import('/storage.mjs')
@@ -201,6 +216,7 @@ try{
   })
   console.log('PASS rollback, conflicting revisions, lost reply, invalid receipt and retention',metrics)
   assert.deepEqual(errors,[])
+  }
 }finally{
   await browser?.close()
   server.close()

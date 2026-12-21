@@ -1,5 +1,11 @@
 # CHANGELOG
 
+## [2026-12-21] — Preview HTTPS da reserva para celular
+
+- Projeto Netlify de homologação separado, com lojas fictícias, câmera e abertura offline.
+- Simulação de envio no navegador por conferência das imagens locais. Nenhum upload para a operação.
+- Fluxo validado com câmera simulada no Chrome em viewport móvel, incluindo recarga offline e reconexão. Teste físico pendente.
+
 ## [2026-12-21] — Layout de campo na reserva
 
 - Cabeçalho, rota, fachada, painel de etapas e saída seguem o visual do aplicativo oficial com HTML, CSS e ícones locais.
