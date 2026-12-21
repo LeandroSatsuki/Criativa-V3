@@ -1,5 +1,11 @@
 # CHANGELOG
 
+## [2026-12-21] — Integração Google da reserva em homologação
+
+- Novo preview por convite no projeto separado. Simulador preservado. Nenhuma implantação no site oficial.
+- Sete arquivos distintos conferidos no Drive de teste, incluindo devolução, e uma linha em RELATORIO_VISITAS!A3:D3. O processamento levou 72 s do primeiro job à planilha.
+- Testes no Chrome com câmera simulada, recarga offline e reconexão. Teste físico do envio real e desempenho de visitas maiores ainda pendentes.
+
 ## [2026-12-21] — Preview HTTPS da reserva para celular
 
 - Projeto Netlify de homologação separado, com lojas fictícias, câmera e abertura offline.

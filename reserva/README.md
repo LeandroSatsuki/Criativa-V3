@@ -1,5 +1,15 @@
 # Criativa Reserva · laboratório local
 
+## Piloto Google com convite · 21/12/2026
+
+O preview de integração é independente do simulador e requer convite temporário. Não versionar convites, arquivo de sessão, credenciais ou QR de acesso ao Google. Somente lojas de laboratório e imagens fictícias. Use o Google Chrome e mantenha a página aberta até a confirmação. O link do simulador abaixo continua sem integração.
+
+O gerador pilot/build.mjs exporta build(pastaNova,hashDoConvite,expiracaoEmMilissegundos). Gera somente public e functions e configuração do laboratório. Usar exclusivamente um deploy de preview do site criativa-reserva-7m42 com variáveis de função RESERVA_INGRESS (somente homologação), RESERVA_SIGN, RESERVA_INVITE_HASH e RESERVA_UNTIL. A função valida convite e origem, aceita uma foto por vez, confere recibos e exige comprovantes assinados antes da linha final. Não usa a variável de planilha do preview antigo. O worker Google de homologação controla os destinos. Fila e destinos separados, projeto Google e cotas compartilhados.
+
+As fotos de fachada e saída ficam em RESERVA - Visita, e as demais em RESERVA - Indústria, com data, PDV e subpasta DEVOLUCOES para trocas. A aba RELATORIO_VISITAS contém ID_VISITA, PROMOTOR, PDV, STATUS. Não inclui campos extras de estoque ou links. Fotos e linhas de homologação ficam no Google após o teste.
+
+Execute node pilot/check.mjs para testes sintéticos. A execução de test.mjs com RESERVA_PREVIEW e RESERVA_GOOGLE_TEST (caminho de configuração local privada do convite) grava uma visita de sete fotos de teste no Google. Usar apenas com os destinos do worker e a fila de homologação previamente conferidos. O teste regular do simulador não usa RESERVA_GOOGLE_TEST.
+
 ## Piloto HTTPS no celular
 
 [Abrir a reserva no Chrome](https://6b2972a063da1fe3b489feff--criativa-reserva-7m42.netlify.app/) ou escanear [o QR local](reserva-qr.png). Este preview é público e isolado. Nenhuma conta é necessária. Não utilize imagens reais. Não substitua o atalho oficial.

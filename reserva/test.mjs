@@ -1,5 +1,5 @@
 import {laboratory} from './server.mjs'
-import {mkdtemp,rm,readdir} from 'node:fs/promises'
+import {mkdtemp,rm,readdir,readFile} from 'node:fs/promises'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {pathToFileURL} from 'node:url'
@@ -10,6 +10,8 @@ const server=laboratory(dir)
 await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve))
 const mobile=process.env.RESERVA_PREVIEW
 if(mobile)assert(/^https:\/\/[a-f0-9]{24}--criativa-reserva-7m42[.]netlify[.]app$/.test(mobile))
+const google=process.env.RESERVA_GOOGLE_TEST
+if(google)assert(mobile&&!process.env.CHROME_FAKE_DEVICE)
 const origin=mobile||'http://127.0.0.1:'+server.address().port
 let browser
 try{
@@ -67,6 +69,13 @@ try{
     }
     document.addEventListener('error',e=>{if(e.target.tagName==='VIDEO')console.error(e.target.error?.message)},true)
   })
+  if(google){
+    const {invite}=JSON.parse(await readFile(google,'utf8'))
+    await page.addInitScript(({invite,origin})=>{
+      if(location.origin===origin && !navigator.serviceWorker.controller)location.hash=invite
+    },{invite,origin})
+    page.on('response',r=>{if(r.url()===origin+'/.netlify/functions/reserva')console.log('pilot',r.status())})
+  }
   await page.goto(origin)
   await wait('Progresso da visita')
   await click('Selecionar Loja')
@@ -100,15 +109,24 @@ try{
   await snap()
   await click('Validar e Salvar Registro')
   await click('4. Trocas')
-  await click('Não')
+  if(google){await click('Sim');await snap()}
+  else await click('Não')
   await click('Salvar e Continuar')
   await click('5. Finalização da Visita')
   await snap()
   await click('Registro da Saída')
   await wait('1 envio pendente')
   assert.deepEqual(await readdir(dir),[])
+  if(google){
+    const id=await page.evaluate(async()=>{const {openVault}=await import('/storage.mjs');return (await (await openVault()).next(Date.now())).id})
+    console.log('pilot visit',id)
+  }
   await context.setOffline(false)
-  if(mobile){
+  if(google){
+    await page.getByText('Google confirmou as fotos e o registro na planilha de teste.',{exact:true}).waitFor({timeout:120000})
+    assert(writes.length>=8&&writes.every(x=>x==='POST'))
+    console.log('PASS mobile Google, 7 captures including Trocas, offline reload, receipt')
+  }else if(mobile){
     await wait('Simulação concluída. Fotos conferidas neste aparelho.')
     assert.deepEqual(writes,[])
     console.log('PASS mobile HTTPS, offline reload, six captures, simulated queue, zero external writes')
@@ -133,7 +151,7 @@ try{
   await wait('Foto salva neste aparelho.')
   console.log('PASS permission denied, alternative file capture')
   if(mobile){
-    assert.deepEqual(writes,[])
+    if(!google)assert.deepEqual(writes,[])
     assert.deepEqual(errors,[])
   }else{
   await page.goto(origin+'/style.css') // Isolate DB tests from the running scheduler.
