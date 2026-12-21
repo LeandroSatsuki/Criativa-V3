@@ -1,5 +1,12 @@
 # CHANGELOG
 
+## [2026-12-21] — Reserva local em homologação
+
+- Protótipo independente na pasta reserva, com roteiro fictício e receptor limitado a 127.0.0.1.
+- Fotos individuais, gravação transacional, recuperação offline e limpeza por visita confirmada após 24 horas.
+- Testes de interrupção, repetição de envio e 30 dias simulados. Validação em Android físico pendente.
+- Nenhuma alteração nos endpoints, nos dados ou no endereço oficial.
+
 ## [2026-11-27] — Entrada na loja e troca de câmera no Android
 
 - Se o Android interromper a câmera do aparelho antes de devolver a imagem, a próxima tentativa usa a câmera leve em aparelhos compatíveis. A pessoa pode escolher a câmera nas preferências durante a visita.

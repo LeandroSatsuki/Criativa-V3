@@ -1,0 +1,195 @@
+import {laboratory} from './server.mjs'
+import {mkdtemp,rm,readdir} from 'node:fs/promises'
+import {tmpdir} from 'node:os'
+import {join} from 'node:path'
+import {pathToFileURL} from 'node:url'
+import assert from 'node:assert/strict'
+const {chromium}=process.argv[2]?await import(pathToFileURL(process.argv[2]).href):await import('playwright')
+const dir=await mkdtemp(join(tmpdir(),'reserva-'))
+const server=laboratory(dir)
+await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve))
+const origin='http://127.0.0.1:'+server.address().port
+let browser
+try{
+  browser=await chromium.launch({channel:'chrome',args:['--use-fake-device-for-media-stream','--use-fake-ui-for-media-stream']})
+  const context=await browser.newContext({viewport:{width:360,height:660}})
+  await context.grantPermissions(['camera'],{origin})
+  if(!process.env.CHROME_FAKE_DEVICE)await context.addInitScript(()=>{
+    // Deterministic frames, with no physical camera access.
+    navigator.mediaDevices.getUserMedia=async()=>{
+      const canvas=document.createElement('canvas')
+      canvas.width=832;canvas.height=624
+      const ctx=canvas.getContext('2d')
+      const stream=canvas.captureStream(12)
+      const timer=setInterval(()=>{
+        if(!stream.active){clearInterval(timer);return}
+        ctx.fillStyle='#164fd0';ctx.fillRect(0,0,832,624)
+        ctx.fillStyle='white';ctx.fillText(String(Date.now()),20,40)
+      },80)
+      return stream
+    }
+  })
+  await context.addInitScript(()=>{
+    if(!navigator.mediaDevices)return
+    const get=navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices)
+    navigator.mediaDevices.getUserMedia=async c=>{
+      try{return await get(c)}catch(e){console.error(e.name+' '+e.message+' '+e.constraint);throw e}
+    }
+  })
+  const errors=[]
+  const page=await context.newPage()
+  page.setDefaultTimeout(15000)
+  page.on('pageerror',error=>errors.push(error.message))
+  page.on('console',msg=>{if(msg.type()==='error')console.log(msg.location().url.split('/').slice(0,3).join('/'),msg.text().slice(0,150))})
+  await context.route('**/*',route=>{
+    if(new URL(route.request().url()).origin!==origin)return route.abort()
+    return route.continue()
+  })
+  const click=name=>page.getByRole('button',{name,exact:true}).click()
+  const wait=name=>page.getByText(name,{exact:true}).first().waitFor()
+  const snap=async()=>{
+    await click('Abrir câmera')
+    await page.waitForFunction(()=>!document.querySelector('#shoot').disabled||document.querySelector('#camera').hidden)
+    if(await page.locator('#camera').isHidden())throw Error(await page.locator('#message').innerText())
+    await click('Tirar foto')
+    await wait('Foto salva neste aparelho.')
+    await page.waitForFunction(()=>!document.querySelector('fieldset').disabled)
+    assert.equal(await page.evaluate(()=>!!document.querySelector('video').srcObject),false)
+  }
+  await page.addInitScript(()=>{
+    const play=HTMLVideoElement.prototype.play
+    HTMLVideoElement.prototype.play=async function(){
+      try{return await play.call(this)}catch(e){console.error(e.name,e.message);throw e}
+    }
+    document.addEventListener('error',e=>{if(e.target.tagName==='VIDEO')console.error(e.target.error?.message)},true)
+  })
+  await page.goto(origin)
+  await wait('Suas lojas')
+  await page.waitForFunction(()=>navigator.serviceWorker.controller!==null)
+  await click('Mercado Central')
+  await click('Voltar às lojas')
+  await click('Mercado Central')
+  await snap()
+  await click('Alimentos')
+  await snap()
+  await click('Continuar')
+  await page.locator('#quantity').fill('12')
+  await snap()
+  assert.equal(await page.locator('#quantity').inputValue(),'12')
+  await click('Salvar estoque')
+  await context.setOffline(true)
+  await page.reload()
+  await click('Mercado Central · Retomar visita')
+  await wait('Depois · Alimentos')
+  await snap()
+  await click('Continuar')
+  await click('Sem trocas')
+  await click('Ir para saída')
+  await snap()
+  await click('Finalizar visita')
+  await wait('1 envio pendente')
+  assert.deepEqual(await readdir(dir),[])
+  await context.setOffline(false)
+  await wait('Visita recebida no laboratório.')
+  const [id]=await readdir(dir)
+  assert.equal((await readdir(join(dir,id))).length,6)
+  console.log('PASS camera, stock, offline reload, resume, local receiver')
+  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false)
+
+  await click('Mercado do Parque')
+  const file=await page.evaluate(async()=>{
+    navigator.mediaDevices.getUserMedia=async()=>{throw new DOMException('blocked','NotAllowedError')}
+    const c=document.createElement('canvas')
+    c.width=1200;c.height=1600
+    return c.toDataURL('image/jpeg').split(',')[1]
+  })
+  await click('Abrir câmera')
+  await wait('Permita a câmera no navegador ou use a do aparelho.')
+  await page.locator('input[type=file]').setInputFiles({name:'fixture.jpg',mimeType:'image/jpeg',buffer:Buffer.from(file,'base64')})
+  await wait('Escolha a indústria')
+  console.log('PASS permission denied, alternative file capture')
+  await page.goto(origin+'/style.css') // Isolate DB tests from the running scheduler.
+  const metrics=await page.evaluate(async()=>{
+    const {openVault}=await import('/storage.mjs')
+    const {fresh,day}=await import('/model.mjs')
+    const {sendOne}=await import('/sync.mjs')
+    const db=await openVault()
+    function check(ok,msg){if(!ok)throw new Error(msg)}
+    const mustFail=async fn=>{try{await fn()}catch{return}throw new Error('should fail')}
+    const data=new Uint8Array(100000)
+    data.set([255,216]);data.set([255,217],data.length-2)
+    const blob=new Blob([data],{type:'image/jpeg'})
+    const hash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',data)),n=>n.toString(16).padStart(2,'0')).join('')
+    async function visit(n){
+      let v=await db.save(fresh('Mercado Central'),{step:1,industry:'Alimentos'},{blob,hash})
+      for(let i=0;i<(n-4)/2;i++)v=await db.save(v,{}, {blob,hash})
+      v=await db.save(v,{step:3,stock:{Alimentos:'0'}},{blob,hash})
+      for(let i=0;i<(n-4)/2;i++)v=await db.save(v,{}, {blob,hash})
+      v=await db.save(v,{step:5,industry:null,returns:{Alimentos:false}},{blob,hash})
+      v=await db.save(v,{}, {blob,hash})
+      return db.finish(v)
+    }
+    const original=IDBObjectStore.prototype.put
+    IDBObjectStore.prototype.put=function(...args){
+      if(this.name==='visits')throw new DOMException('full','QuotaExceededError')
+      return original.apply(this,args)
+    }
+    await mustFail(()=>db.save(fresh('Mercado Central'),{step:1},{blob,hash}))
+    IDBObjectStore.prototype.put=original
+    check((await db.active()).photos.length===1,'previous draft protected')
+    const count=async()=>new Promise((resolve,reject)=>{
+      const r=indexedDB.open('criativa-reserva-laboratorio-v1')
+      r.onsuccess=()=>{
+        const q=r.result.transaction('files').objectStore('files').count()
+        q.onsuccess=()=>{resolve(q.result);r.result.close()}
+        q.onerror=reject
+      }
+    })
+    check(await count()===6,'file rollback')
+    // A second draft cannot replace the first in this single-user sandbox.
+    const draft=await db.active()
+    await mustFail(()=>db.save(fresh('Mercado Central'),{step:1},{blob,hash}))
+    check((await db.active()).id===draft.id,'draft conflict')
+    let test=await db.save(draft,{industry:'Alimentos'})
+    test=await db.save(test,{step:3,stock:{Alimentos:'0'}},{blob,hash})
+    test=await db.save(test,{step:5,industry:null,returns:{Alimentos:false}},{blob,hash})
+    test=await db.save(test,{}, {blob,hash})
+    test=await db.finish(test)
+    for(const p of test.photos)test=await db.acknowledge(test,{visit:test.id,photo:p.id,hash:p.hash})
+    await db.acknowledge(test,{visit:test.id,complete:true,ids:test.photos.map(p=>p.id)})
+    const old=await visit(4)
+    await mustFail(()=>db.acknowledge(old,{visit:old.id,photo:old.photos[0].id,hash:'bad'}))
+    const originalFetch=window.fetch
+    window.fetch=async(...args)=>{await originalFetch(...args);throw Error('lost reply')}
+    await mustFail(()=>sendOne(db,old))
+    window.fetch=originalFetch
+    const replay=await sendOne(db,old)
+    check(replay.sent===1,'idempotent retry')
+    await mustFail(()=>db.defer(old))
+    await db.defer(replay)
+    const now=Date.now
+    let peak=0, pruned=0
+    for(let d=0;d<30;d++){
+      Date.now=()=>now()+day*d
+      let v=await visit(34)
+      for(const p of v.photos)v=await db.acknowledge(v,{visit:v.id,photo:p.id,hash:p.hash})
+      await mustFail(()=>db.acknowledge(v,{visit:v.id,complete:true,ids:[]}))
+      await db.acknowledge(v,{visit:v.id,complete:true,ids:v.photos.map(p=>p.id)})
+      while(await db.prune())pruned++
+      peak=Math.max(peak,await count())
+    }
+    Date.now=()=>now()+day*32
+    while(await db.prune())pruned++
+    const retained=await count()
+    check(retained===4&&await db.pending()===1&&pruned===32,'retention')
+    check((await db.photo(old,old.photos[0])).size===100000,'old photo lost')
+    Date.now=now
+    return {days:30,syntheticPhotos:1020,peakAfterCleanup:peak,retained,pruned}
+  })
+  console.log('PASS rollback, conflicting revisions, lost reply, invalid receipt and retention',metrics)
+  assert.deepEqual(errors,[])
+}finally{
+  await browser?.close()
+  server.close()
+  await rm(dir,{recursive:true,force:true})
+}

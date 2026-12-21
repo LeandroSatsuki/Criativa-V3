@@ -1,0 +1,32 @@
+# Criativa Reserva · laboratório local
+
+Este protótipo atende uma pessoa fictícia no computador de desenvolvimento. Use apenas imagens de teste. Não aponte um instalador, domínio ou atalho de campo para esta versão.
+
+## Iniciar
+
+Na pasta reserva, execute `node server.mjs` com Node 24 e abra [o laboratório](http://127.0.0.1:4179/). Encerre com Ctrl+C. O processo escuta exclusivamente no endereço de loopback. Não há instalação de dependências de execução, proxy, leitura de .env ou uso de conta real. A página rejeita outros hosts. O endereço não funciona a partir de um telefone.
+
+O receptor mantém as imagens de teste em `%LOCALAPPDATA%/CriativaReservaDados`, fora do diretório publicado e separado da aplicação oficial. Os arquivos recebidos não expiram neste protótipo. Use um perfil de navegador reservado a testes. Não há autenticação de produção ou criptografia de arquivos pelo aplicativo.
+
+## Fluxo
+
+- A abertura consulta apenas o índice do rascunho. A fachada inicia a visita. Escolha uma ou ambas as indústrias fictícias, registre antes, estoque, depois, trocas e saída. Voltar às lojas preserva o registro.
+- Um JPEG por chave composta de visita e foto. A foto e a atualização de etapa são gravadas na mesma transação IndexedDB. O app confere o tamanho antes de concluir. Uma revisão e uma restrição de rascunho único protegem contra sobreposição. Nenhum texto base64 de imagem entra no rascunho.
+- A câmera integrada tem limite de espera e libera as faixas de vídeo. A alternativa por arquivo fica na mesma tela. A versão de laboratório não altera automaticamente as permissões ou a escolha de câmera.
+- Após o primeiro carregamento completo e instalação do service worker, a tela pode reabrir sem rede. Ao mudar os arquivos web, incremente a versão do cache em sw.mjs. Não há ativação forçada sobre abas abertas.
+- O coordenador cede prioridade à câmera integrada e ao salvamento. Retoma com a página visível e conectada, usa uma foto por solicitação, repete com espera crescente e não espera concluir toda a fila para aceitar outra visita. Uma aba fechada não executa este envio.
+- O receptor aceita apenas PUT da origem local. Grava arquivos imutáveis por identificador, confere os hashes e só emite o recibo final depois de verificar todos. Uma tentativa repetida com o mesmo conteúdo é idempotente. A limpeza de cópias no navegador exige confirmação completa e retenção de 24 horas pelo relógio local. Processa uma visita por transação e não depende de fila vazia.
+- As consultas da fila usam índices de prazo. A tela não precisa carregar todas as fotos do dia para iniciar.
+
+## Validação
+
+Execute `node test.mjs caminho/para/playwright/index.mjs` com Chrome instalado. Se Playwright estiver disponível no projeto de testes, basta `node test.mjs`. Use a variável CHROME_FAKE_DEVICE=1 para substituir os quadros determinísticos pelo dispositivo virtual do Chrome. O teste usa perfil descartável, porta aleatória e pasta temporária própria.
+
+Em 21/12/2026 o fluxo automatizado incluiu cinco fotos, recarga offline, reconexão, recebimento local, permissão negada com entrada por arquivo, gravação abortada, revisão obsoleta, recibo incompleto e resposta perdida. A simulação cobre 30 dias com 1.020 objetos binários de 100.000 bytes e recibos simulados, além de uma pendência de quatro fotos. O teste não mede a RAM total do aparelho. A câmera virtual do Chrome apresentou falhas intermitentes de abertura durante o desenvolvimento e passou na repetição. A causa ainda não está confirmada.
+
+## Antes de um piloto
+
+1. Validar captura, nitidez, retorno da câmera, espaço reduzido, interrupções, uso prolongado e picos de RAM em aparelhos Android de entrada. O decodificador por arquivo ainda depende do navegador.
+2. Preparar ambiente HTTPS independente, contas de homologação e isolamento por identidade. Validar concorrência entre abas, contratos do servidor, falhas permanentes, diagnóstico e política de retenção no destino.
+3. Completar paridade de regras, incluindo roteiro real, correção de fotos, encerramento automático, IA, supervisão e integração com o destino de homologação. Não usar o receptor de teste em produção.
+4. Não migrar rascunhos nem alternar o endereço de quem está trabalhando. Uma origem diferente não lê a fila do aplicativo oficial. Só considerar liberação gradual após auditoria e plano de retorno.
