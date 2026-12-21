@@ -1,6 +1,6 @@
 import {createHash,createHmac,timingSafeEqual} from 'node:crypto'
 import {setTimeout as delay} from 'node:timers/promises'
-import {validId,validHash,ready,stores,industries,MAX} from '../web/model.mjs'
+import {validId,validHash,ready,routeDay,stores,industries,MAX} from '../web/model.mjs'
 
 // No client-supplied destination, queue, URL, folder ID, spreadsheet ID or row.
 const base='https://criativa-sync-ingress-homolog-akir22dqja-rj.a.run.app/v1/ingress/'
@@ -21,8 +21,8 @@ function meta({id,store,start},p,index){
     visitFolderName:new Date(start).toLocaleDateString('pt-BR',{timeZone:'America/Sao_Paulo'}).replaceAll('/','-'),
     pdvFolderName:store,subfolderName:p.step===4?'DEVOLUCOES':''}
 }
-async function request(path,body){
-  const r=await fetch(base+path,{method:body?'POST':'GET',redirect:'error',signal:AbortSignal.timeout(6000),
+async function request(path,body,signal){
+  const r=await fetch(base+path,{method:body?'POST':'GET',redirect:'error',signal,
     headers:{'content-type':'application/json','x-ingress-token':process.env.RESERVA_INGRESS},
     body:body?JSON.stringify(body):undefined})
   if(!r.ok)throw Error('Google refused request')
@@ -31,18 +31,22 @@ async function request(path,body){
   return value
 }
 async function run(key,route,body){
+  // Share a single budget across lookup, enqueue and polling. On a cold
+  // start the lookup alone can exceed 8 s. Never turn a failed read into a write.
+  const signal=AbortSignal.timeout(22000)
+  const started=Date.now()
   const lookup=async()=>{
-    const job=await request('jobs/'+key)
+    const job=await request('jobs/'+key,undefined,signal)
     if(job.id!==key)throw Error('Invalid job')
     return job
   }
   let job=await lookup()
   if(job.state==='pending'&&body){
-    const submitted=await request(route,body)
+    const submitted=await request(route,body,signal)
     if(submitted.eventId!==key)throw Error('Invalid event')
     if(submitted.state==='completed')job=await lookup()
   }
-  if(job.state!=='completed'&&job.state!=='dead_letter'){
+  if(job.state!=='completed'&&job.state!=='dead_letter'&&Date.now()-started<17000){
     await delay(1700)
     job=await lookup()
   }
@@ -61,6 +65,11 @@ export async function handler(event){
   try{
     check((event.body||'').length<200000)
     const bytes=Buffer.from(event.body||'',event.isBase64Encoded?'base64':'utf8')
+    if(h['x-route']==='today'){
+      check(!h['x-photo']&&!bytes.length)
+      // This pilot has one test identity. Only return its assigned test stores.
+      return reply(200,{day:routeDay(),stores})
+    }
     if(h['x-photo']){
       const data=JSON.parse(h['x-photo'])
       const {id,p,index}=data,photo=meta(data,p,index)

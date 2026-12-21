@@ -1,6 +1,8 @@
 export const stores = ['Mercado Central', 'Mercado do Parque']
 export const industries = ['Alimentos', 'Bebidas']
 export const steps = ['Entrada','Antes','Estoque','Depois','Trocas','Saída']
+const calendar=new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Sao_Paulo',year:'numeric',month:'2-digit',day:'2-digit'})
+export const routeDay=(now=Date.now())=>calendar.format(now)
 export const day = 86400000
 export const MAX = 120 * 1024
 export const validId = id => typeof id === 'string' && /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(id)

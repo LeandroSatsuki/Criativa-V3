@@ -47,8 +47,13 @@ try{
   page.setDefaultTimeout(15000)
   page.on('pageerror',error=>errors.push(error.message))
   page.on('console',msg=>{if(msg.type()==='error')console.log(msg.location().url.split('/').slice(0,3).join('/'),msg.text().slice(0,150))})
+  let injected=false
   await context.route('**/*',route=>{
     if(new URL(route.request().url()).origin!==origin)return route.abort()
+    if(google&&!injected&&route.request().headers()['x-photo']){
+      injected=true
+      return route.fulfill({status:502,body:'{}'})
+    }
     return route.continue()
   })
   const click=name=>page.getByRole('button',{name,exact:true}).click()
@@ -80,7 +85,7 @@ try{
   await wait('Progresso da visita')
   await click('Selecionar Loja')
   await page.waitForFunction(()=>navigator.serviceWorker.controller!==null)
-  if(mobile)await wait('Pronto para uso offline')
+  if(mobile)await wait(google?'Acesso offline após confirmar o roteiro de hoje':'Pronto para uso offline')
   await click('Mercado Central')
   await click('Voltar')
   await click('Mercado Central')
@@ -123,8 +128,9 @@ try{
   }
   await context.setOffline(false)
   if(google){
-    await page.getByText('Google confirmou as fotos e o registro na planilha de teste.',{exact:true}).waitFor({timeout:120000})
-    assert(writes.length>=8&&writes.every(x=>x==='POST'))
+    await page.getByText('Google confirmou as fotos e o registro na planilha de teste.',{exact:true}).waitFor({timeout:210000})
+    assert(injected)
+    assert(writes.length>=10&&writes.every(x=>x==='POST'))
     console.log('PASS mobile Google, 7 captures including Trocas, offline reload, receipt')
   }else if(mobile){
     await wait('Simulação concluída. Fotos conferidas neste aparelho.')

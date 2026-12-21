@@ -1,5 +1,15 @@
 # Criativa Reserva · laboratório local
 
+## Roteiro diário e retomada no piloto Google · 21/12/2026
+
+Use o novo convite privado. Cada preview possui seu próprio armazenamento. Antes de trocar de endereço, confira o envio dos registros no endereço anterior. Os previews anteriores e o aplicativo oficial permanecem inalterados.
+
+A primeira entrada de cada dia exige uma resposta autenticada do servidor com a data de Brasília e a lista de lojas do piloto. O servidor usa um catálogo de homologação com duas lojas e uma identidade de teste. O vínculo entre usuários e roteiros reais ainda precisa ser integrado. A resposta do dia é salva no IndexedDB por convite, separada de visitas e fotos. O navegador pode abrir offline após a confirmação e a instalação completa do cache. O relógio do aparelho precisa estar correto. A virada do dia bloqueia o roteiro anterior até a confirmação, inclusive com a tela aberta. É possível retomar o rascunho preservado mesmo se sua loja sair da lista.
+
+O prazo da função para a consulta e o envio ao Google é de 22 segundos no total. A página limita cada rodada a 35 segundos e tenta novamente com espera crescente. O Chrome pode continuar em segundo plano se oferecer Background Sync e Web Locks. O sistema operacional decide quando essa tarefa pode rodar. Deixe a reserva aberta até receber a confirmação. Quando a página volta a ficar visível ou a conexão retorna, a fila retoma a partir dos recibos gravados.
+
+Execute node pilot/queue-test.mjs para simular concorrência e TEST_COLD=1 com node pilot/check.mjs para simular a primeira consulta lenta. Com as variáveis privadas de teste descritas abaixo, node pilot/route-test.mjs caminho/para/playwright/index.mjs verifica a mudança de dia e de lojas em um perfil temporário do Chrome sem enviar fotos. No piloto Google, test.mjs simula uma primeira falha HTTP 502 e envia uma visita ao laboratório.
+
 ## Piloto Google com convite · 21/12/2026
 
 O preview de integração é independente do simulador e requer convite temporário. Não versionar convites, arquivo de sessão, credenciais ou QR de acesso ao Google. Somente lojas de laboratório e imagens fictícias. Use o Google Chrome e mantenha a página aberta até a confirmação. O link do simulador abaixo continua sem integração.

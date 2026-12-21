@@ -1,5 +1,12 @@
 # CHANGELOG
 
+## [2026-12-21] — Roteiro diário e retomada da reserva Google
+
+- Novo preview isolado. A primeira entrada do dia exige confirmação online do roteiro de teste pela data de Brasília. A reabertura offline no mesmo dia continua disponível. Rascunhos, fotos e envios ficam separados da atualização do roteiro.
+- Corrigida a espera curta diante da primeira consulta lenta ao Google. Retomada automática com espera progressiva, progresso por foto e execução em segundo plano quando permitida pelo navegador.
+- Teste físico anterior confirmado com cinco fotos e uma linha após reabrir. No novo preview o teste do Chrome com queda simulada, recarga offline e primeiro envio interrompido por um 502 resultou em sete arquivos distintos e uma única linha. A troca simulada de roteiro preservou o rascunho e a imagem.
+- Roteiro real por promotor e teste físico da nova versão ainda pendentes. Operação oficial inalterada.
+
 ## [2026-12-21] — Integração Google da reserva em homologação
 
 - Novo preview por convite no projeto separado. Simulador preservado. Nenhuma implantação no site oficial.

@@ -1,7 +1,7 @@
 import {stores,industries,fresh,group,completed,validQty} from './model.mjs'
 import {openVault} from './storage.mjs'
 import {camera,capture} from './camera.mjs'
-import {schedule} from './sync.mjs'
+import * as sync from './sync.mjs'
 
 const $=id=>document.getElementById(id)
 const view=$('view')
@@ -9,6 +9,7 @@ const titles=['Capturar Fachada','Fotos de Antes','Check de Estoque','Fotos de D
 const labels=['','1. Antes','2. Estoque','3. Depois','4. Trocas','5. Finalização da Visita']
 const icons=['photo','photo','box','photo','swap','send']
 let v,draft,vault,queue,openCamera,preview,busy=false,generation=0
+let routeStores=stores,routeDate,dayGate
 let screen='dashboard',returnsChoice=null,nativeFirst=false
 const message=text=>{$('message').textContent=text}
 function el(parent,tag,text='',css=''){
@@ -41,6 +42,8 @@ async function status(text){
   try{
     const n=await vault.pending()
     $('count').textContent=n===1?'1 envio pendente':n+' envios pendentes'
+    const live=$('queueReport')
+    if(live)live.textContent=$('count').textContent+' · '+$('sync').textContent
     $('badge').hidden=!n
     $('badge').textContent=n>9?'9+':String(n)
   }catch{$('count').textContent='Fila indisponível'}
@@ -107,10 +110,11 @@ function panel(settings){
     }
   }else{
     $('panelTitle').textContent='Envios pendentes'
-    const report=el(details,'p',$('count').textContent,'card')
+    const report=el(details,'p',$('count').textContent+' · '+$('sync').textContent,'card')
+    report.id='queueReport'
+    report.setAttribute('role','status')
     button(details,'Atualizar status',async()=>{
       await status()
-      report.textContent=$('count').textContent
       queue.resume()
     })
   }
@@ -182,10 +186,12 @@ function route(){
   el(top,'h1','Minha Rota')
   el(top,'small','Selecione o PDV para atendimento','wide')
   const list=el(view,'div','','stores')
-  for(const store of stores){
+  const choices=draft&&!routeStores.includes(draft.store)?[draft.store,...routeStores]:routeStores
+  if(!choices.length)el(list,'p','Nenhuma loja no roteiro de hoje.','card')
+  for(const store of choices){
     const current=draft?.store===store
     const b=button(list,store+(current?' · Retomar visita':''),()=>{
-      v=draft||fresh(store)
+      v=draft||{...fresh(store),routeDate}
       navigate('step')
     },'card store')
     b.disabled=!!draft&&!current
@@ -352,6 +358,43 @@ function render(){
   void status()
   window.scrollTo(0,0)
 }
+function requireDailyRoute(){
+  const gate=document.createElement('section')
+  gate.className='card'
+  gate.hidden=true
+  $('camera').before(gate)
+  el(gate,'h2','Roteiro de hoje')
+  const hint=el(gate,'p')
+  hint.setAttribute('role','status')
+  const retry=button(gate,'Atualizar roteiro',()=>dayGate.refresh())
+  dayGate=sync.dailyRoute(vault,(text,loading)=>{
+    view.hidden=true
+    gate.hidden=false
+    hint.textContent=text
+    retry.disabled=loading
+  },(list,date)=>{
+    routeStores=list
+    routeDate=date
+    gate.hidden=true
+    view.hidden=false
+    // Keep in-progress inputs and captures intact, even across midnight.
+    if(!draft&&v&&!list.includes(v.store)&&!busy&&$('camera').hidden){
+      v=null
+      screen='route'
+    }
+    if(!draft&&v)v.routeDate=date
+    if(!view.childElementCount||screen==='route'||!v)render()
+  })
+  for(const target of [view,$('rail'),$('leave')]){
+    target.addEventListener('click',event=>{
+      if(dayGate.current())return
+      event.preventDefault()
+      event.stopImmediatePropagation()
+      void dayGate.refresh()
+    },true)
+  }
+  void dayGate.refresh()
+}
 async function start(){
   if(location.hostname!=='127.0.0.1')throw new Error('Somente laboratório local')
   vault=await openVault()
@@ -359,15 +402,16 @@ async function start(){
   v=draft
   if(draft)screen='route'
   try{nativeFirst=localStorage.getItem('reserva-native')==='true'}catch{}
-  queue=schedule(vault,status)
+  queue=sync.schedule(vault,status)
   openCamera=camera($('camera'),queue,onPhoto,message)
   $('settings').onclick=()=>panel(true)
   $('queue').onclick=()=>panel(false)
   $('leave').onclick=()=>navigate('exit')
-  $('update').onclick=()=>{if(!busy&&$('camera').hidden){queue.resume();void status('Status local atualizado.')}}
+  $('update').onclick=()=>{if(dayGate&&!dayGate.current())return dayGate.refresh();if(!busy&&$('camera').hidden){queue.resume();void status('Status local atualizado.')}}
   window.addEventListener('offline',status)
   window.addEventListener('online',status)
-  render()
+  if(sync.dailyRoute)requireDailyRoute()
+  else render()
   if('serviceWorker' in navigator)navigator.serviceWorker.register('/sw.mjs').catch(()=>message('Mantenha a conexão para reabrir a reserva.'))
 }
 start().catch(()=>{

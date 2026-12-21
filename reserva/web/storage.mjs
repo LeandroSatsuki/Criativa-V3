@@ -4,9 +4,11 @@ const result = request => new Promise((resolve,reject)=>{
   request.onsuccess=()=>resolve(request.result)
   request.onerror=()=>reject(request.error)
 })
-export async function openVault(){
-  const request=indexedDB.open('criativa-reserva-laboratorio-v1',1)
-  request.onupgradeneeded=()=>{
+export async function openVault(withInvite=false){
+  const request=indexedDB.open('criativa-reserva-laboratorio-v1',withInvite?2:1)
+  request.onupgradeneeded=event=>{
+    if(withInvite)request.result.createObjectStore('access')
+    if(event.oldVersion>=1)return
     const visits=request.result.createObjectStore('visits',{keyPath:'id'})
     visits.createIndex('active','slot',{unique:true})
     visits.createIndex('due','due')
@@ -32,6 +34,15 @@ export async function openVault(){
       throw err
     }
   }
+  async function access(value,key='pilot'){
+    const tx=db.transaction('access',value?'readwrite':'readonly')
+    const store=tx.objectStore('access')
+    const req=value?store.put(value,key):store.get(key)
+    return new Promise((resolve,reject)=>{
+      tx.oncomplete=()=>resolve(req.result)
+      tx.onabort=()=>reject(tx.error)
+    })
+  }
   async function change(v,fn){
     return run(true,async(visits,files)=>{
       const old=await result(visits.get(v.id))
@@ -46,6 +57,11 @@ export async function openVault(){
   }
   const read=(index,bound)=>run(false,visits=>result(visits.index(index).get(bound)))
   return {
+    close:()=>db.close(),
+    getRoute:()=>access(null,'route'),
+    setRoute:value=>access(value,'route'),
+    getInvite:()=>access(),
+    setInvite:value=>access(value),
     active:()=>read('active','draft'),
     pending:()=>run(false,visits=>result(visits.index('due').count())),
     next:now=>read('due',IDBKeyRange.upperBound(now)),
