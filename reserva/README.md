@@ -1,5 +1,11 @@
 # Criativa Reserva · laboratório local
 
+## Teste individual de câmera · 22/12/2026
+
+O caminho /camera/ utiliza a mesma origem da reserva. Uma chave temporária permite enviar o resultado do teste e outra permite consultar o resultado mais recente. Não reutilize os convites de visita. Compartilhe apenas a mensagem de teste. As chaves ficam no fragmento do link e no sessionStorage do Chrome. A função camera-check aceita apenas os estados de permissão, o resultado e a hora gerada pelo servidor. Nenhuma foto ou mídia é enviada. Cada teste substitui o registro anterior em reserva-camera-check-v1. A validade limita a leitura e a escrita pela função. O vencimento não apaga o último registro.
+
+Para atualizar a reserva com essa ferramenta, execute addCameraTest de pilot/camera-test/build.mjs na pasta de saída após buildVisits. Forneça a validade em milissegundos e pares independentes de chaves aleatórias com 24 bytes em hexadecimal e prefixos t. e p. Instale @netlify/blobs 8.2.0 na saída privada do build. Use links.mjs fora do diretório publicado. Use apenas a conta qa em browser-test.mjs. O teste real da pessoa deve ficar em estado de espera. A permissão se aplica ao navegador e à origem utilizados e pode ser temporária.
+
 ## Visitas com roteiro real em homologação · 21/12/2026
 
 Use o convite individual de visitas, no caminho /visitas/ do mesmo domínio de consulta. O painel privado Convites.html e os arquivos de texto ficam fora do repositório e do site. Procure pelo nome ou login e copie a mensagem para a conversa individual. O link funciona como credencial. Não publique o painel, não encaminhe a lista e não compartilhe links entre pessoas. Os links antigos de consulta mantêm acesso somente à leitura.

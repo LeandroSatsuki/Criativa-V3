@@ -1,5 +1,11 @@
 # CHANGELOG
 
+## [2026-12-22] — Teste de permissão e imagem na reserva
+
+- Novo link individual e painel separado no mesmo domínio da reserva. Teste acionado por toque, sem salvar ou enviar mídia.
+- O painel distingue bloqueio prévio, permissão observada durante o teste e exibição de imagem. As permissões do app oficial são independentes.
+- Chrome com câmera simulada em perfil isolado. Validados bloqueio, recusa, câmera ocupada, sucesso, encerramento da câmera e separação das chaves. A produção permaneceu inalterada.
+
 ## [2026-12-21] — Visitas da reserva com roteiro real em homologação
 
 - Nova área de visitas com convites pessoais por link e painel local para copiar a mensagem. Os convites anteriores mantêm acesso somente à consulta. A versão oficial ficou inalterada.
