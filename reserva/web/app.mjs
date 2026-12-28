@@ -52,21 +52,23 @@ async function status(text){
   }catch{$('count').textContent='Fila indisponível'}
 }
 async function work(action){
-  if(busy)return
+  if(busy)return false
   busy=true
   queue.pause()
   view.disabled=true
   message('')
   try{
     await action()
-    render()
+    if($('camera').hidden)render()
+    return true
   }catch(err){
     message(err.name==='QuotaExceededError'?'Sem espaço para salvar. Preserve os dados do app.':
       err instanceof DOMException?'Não foi possível salvar. Confira a visita antes de continuar.':err.message)
+    return false
   }finally{
     busy=false
     view.disabled=false
-    queue.resume()
+    if($('camera').hidden)queue.resume()
   }
 }
 async function save(patch,photo){
@@ -78,7 +80,7 @@ function onPhoto(source){
     const patch={}
     if(v.step===2)patch.stock={...v.stock,[v.industry]:$('quantity').value}
     await save(patch,photo)
-    message('Foto salva neste aparelho.')
+    if($('camera').hidden)message('Foto salva neste aparelho.')
   })
 }
 function navigate(next){
@@ -125,7 +127,9 @@ function panel(settings){
 }
 function picker(parent,box=false){
   const node=el(parent,'div','', 'capture'+(nativeFirst?' native':''))
-  const btn=button(node,box?'Abrir câmera':'Adicionar foto',openCamera,box?'frame':'add',box?'photo':'plus')
+  const btn=button(node,box?'Abrir câmera':'Adicionar foto',()=>{
+    if(!busy&&$('camera').hidden)void openCamera(box?undefined:()=>30-group(v).length)
+  },box?'frame':'add',box?'photo':'plus')
   if(box){
     btn.lastChild.remove()
     if(v.step===0&&!nativeFirst)navigator.permissions?.query({name:'camera'}).then(p=>{
@@ -244,16 +248,16 @@ function dashboard(){
     btn.disabled=!available(s)
     btn.replaceChildren()
     icon(el(btn,'span','','symbol s'+s),icons[s])
-    if(done)el(btn,'span','✓','tick')
+    if(done&&(s!==2||count))el(btn,'span','✓','tick')
     const bottom=el(btn,'div')
-    el(bottom,'small',labels[s])
-    el(bottom,'strong',count?count+' fotos':done?'Concluído':'Pendente')
+    el(bottom,'small',s===2?labels[s]+' (opcional)':labels[s])
+    el(bottom,'strong',count?count+' fotos':s===2?'Opcional':done?'Concluído':'Pendente')
   }
 }
 function available(s){
   if(!v?.step)return false
   if(s===1&&v.step===1&&!v.industry)return industriesFor().some(i=>!completed(v,i))
-  return s===v.step || (s===5&&v.step===1&&!v.industry&&industriesFor().some(i=>completed(v,i)))
+  return s===v.step || (s===3 && v.step===2) || (s===5&&v.step===1&&!v.industry&&industriesFor().some(i=>completed(v,i)))
 }
 function openStage(s){
   if(busy||!$('camera').hidden||!available(s))return
@@ -431,7 +435,10 @@ async function start(){
   if(draft)screen='route'
   try{nativeFirst=localStorage.getItem('reserva-native')==='true'}catch{}
   queue=sync.schedule(vault,status)
-  openCamera=camera($('camera'),queue,onPhoto,message)
+  openCamera=camera($('camera'),{
+    pause:()=>queue.pause(),
+    resume:()=>{if(!busy)queue.resume()},
+  },onPhoto,message,()=>{if(!busy)render()})
   $('settings').onclick=()=>panel(true)
   $('queue').onclick=()=>panel(false)
   $('leave').onclick=leave

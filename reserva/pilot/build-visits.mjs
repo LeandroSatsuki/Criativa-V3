@@ -50,7 +50,7 @@ self.addEventListener('sync',event=>{
   assert(!Object.values(web).some(s=>/simulad|criativa-field-ops|run\.app|RESERVA_INGRESS/i.test(s)))
   for(const [file,body] of Object.entries(web))await writeFile(join(pub,file),body)
   for(const file of ['visits.mjs','reserva.mjs']){
-    const source=(await read(file)).replace('../web/model.mjs','../public/model.mjs')
+    const source=(await read(file)).replace('../web/model.mjs','../public/visitas/model.mjs')
       .replaceAll('RESERVA_INGRESS','RESERVA_FIELD_INGRESS').replaceAll('RESERVA_SIGN','RESERVA_FIELD_SIGN')
     await writeFile(join(internal,file),source)
   }

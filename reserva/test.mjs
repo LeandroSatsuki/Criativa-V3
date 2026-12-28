@@ -60,12 +60,26 @@ try{
   })
   const click=name=>page.getByRole('button',{name,exact:true}).click()
   const wait=name=>page.getByText(name,{exact:true}).first().waitFor()
-  const snap=async()=>{
+  const snap=async(count=1)=>{
     await page.getByRole('button',{name:/^(Abrir câmera|Adicionar foto)$/}).click()
     await page.waitForFunction(()=>!document.querySelector('#shoot').disabled||document.querySelector('#camera').hidden)
     if(await page.locator('#camera').isHidden())throw Error(await page.locator('#message').innerText())
-    await click('Tirar foto')
-    await wait('Foto salva neste aparelho.')
+    const batch=page.getByRole('button',{name:'Concluir fotos',exact:true})
+    if(await batch.isVisible()){
+      const stream=await page.evaluateHandle(()=>document.querySelector('video').srcObject)
+      for(let index=1;index<=count;index++){
+        await click('Tirar foto')
+        await wait(index===1?'1 foto salva':index+' fotos salvas')
+        assert(await page.evaluate(s=>document.querySelector('video').srcObject===s&&s.active,stream))
+      }
+      await batch.click()
+      assert.equal(await page.evaluate(s=>s.active,stream),false)
+      await stream.dispose()
+    }else{
+      assert.equal(count,1)
+      await click('Tirar foto')
+      await wait('Foto salva neste aparelho.')
+    }
     await page.waitForFunction(()=>!document.querySelector('fieldset').disabled)
     assert.equal(await page.evaluate(()=>!!document.querySelector('video').srcObject),false)
   }
@@ -99,14 +113,15 @@ try{
   await click('1. Antes')
   if(visits)await page.locator('.choices button').first().click()
   else await click('Alimentos')
-  await snap()
-  await snap()
+  if(mobile&&!visits){await snap();await snap()}
+  else await snap(2)
   await click('Anteriores')
   await wait('1/2')
   assert.equal(await page.locator('#view img').count(),1)
   await click('Recentes')
   await wait('2/2')
   await click('Validar e Salvar Registro')
+  if(!mobile||visits)assert(await page.getByRole('button',{name:'3. Depois',exact:true}).isEnabled())
   await click('2. Estoque')
   await page.locator('#quantity').fill('12')
   await snap()
@@ -193,6 +208,11 @@ try{
     const {sendOne}=await import('/sync.mjs')
     const db=await openVault()
     function check(ok,msg){if(!ok)throw new Error(msg)}
+    function assertReadyWithoutStock(ready,visit,check){
+      check(ready({...visit,stock:{}}),'stock is optional')
+      check(ready({...visit,stock:{Alimentos:''}}),'a photo without a stock count can be preserved')
+      check(!ready({...visit,stock:{Alimentos:'invalid'}}),'invalid quantity is rejected')
+    }
     const mustFail=async fn=>{try{await fn()}catch{return}throw new Error('should fail')}
     const data=new Uint8Array(100000)
     data.set([255,216]);data.set([255,217],data.length-2)
@@ -235,6 +255,8 @@ try{
     test=await db.finish(test)
     for(const p of test.photos)test=await db.acknowledge(test,{visit:test.id,photo:p.id,hash:p.hash})
     await db.acknowledge(test,{visit:test.id,complete:true,ids:test.photos.map(p=>p.id)})
+    const {ready}=await import('/model.mjs')
+    assertReadyWithoutStock(ready,test,check)
     const old=await visit(4)
     await mustFail(()=>db.acknowledge(old,{visit:old.id,photo:old.photos[0].id,hash:'bad'}))
     const originalFetch=window.fetch

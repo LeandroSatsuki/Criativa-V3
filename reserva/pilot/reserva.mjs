@@ -106,7 +106,7 @@ export async function accept(event,assignment){
       Object.assign(row,{
         PROMOTOR:assignment.promoter,ID_PROMOTOR:assignment.promoterId,ID_LOJA:assignment.id,
         DATA_ROTEIRO:assignment.day,INICIO:new Date(v.start).toISOString(),FIM:new Date(v.end).toISOString(),
-        INDUSTRIAS:used.join(', '),ESTOQUE:used.map(i=>i+' = '+v.stock[i]).join(' | '),
+        INDUSTRIAS:used.join(', '),ESTOQUE:used.filter(i=>v.stock?.[i]).map(i=>i+' = '+v.stock[i]).join(' | '),
         TROCAS:used.map(i=>i+' = '+(v.returns[i]?'Sim':'Não')).join(' | '),TOTAL_FOTOS:v.photos.length
       })
     }

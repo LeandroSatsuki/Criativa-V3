@@ -41,10 +41,13 @@ export async function capture(source,store){
   }
 }
 
-export function camera(panel,queue,onPhoto,message){
+export function camera(panel,queue,onPhoto,message,onClose=()=>{}){
   const video=panel.querySelector('video'),shoot=panel.querySelector('#shoot')
-  let token=0,timer
+  const closeButton=panel.querySelector('#close')
+  const captureStatus=panel.querySelector('#captureStatus')
+  let token=0,timer,remaining,saved=0
   function close(resume=true){
+    const wasOpen=!panel.hidden
     token++
     clearTimeout(timer)
     video.onplaying=video.onerror=null
@@ -53,20 +56,45 @@ export function camera(panel,queue,onPhoto,message){
     if(resume && !panel.hidden)queue.resume()
     panel.hidden=true
     shoot.disabled=true
+    if(wasOpen&&saved)onClose()
+    saved=0
   }
-  panel.querySelector('#close').onclick=()=>{close();message('')}
+  closeButton.onclick=()=>{close();message('')}
   window.addEventListener('pagehide',close)
   document.addEventListener('visibilitychange',()=>{if(document.hidden)close()})
-  shoot.onclick=()=>{
-    if(video.readyState<2)return
-    // Drawing the frame happens synchronously, before release of the stream.
-    void onPhoto(video)
-    close(false)
+  shoot.onclick=async()=>{
+    if(shoot.disabled||video.readyState<2)return
+    shoot.disabled=true
+    const activeToken=token
+    if(!remaining){
+      // Draw the single frame before releasing the stream.
+      void onPhoto(video)
+      close(false)
+      return
+    }
+    captureStatus.textContent='Salvando foto…'
+    const stored=await onPhoto(video)
+    if(token!==activeToken)return
+    if(stored){
+      saved++
+      if(!remaining()){
+        close()
+        message('Limite de 30 fotos atingido nesta etapa.')
+        return
+      }
+    }
+    captureStatus.textContent=stored
+      ? (saved===1?'1 foto salva':saved+' fotos salvas')
+      : 'A foto não foi salva. Tente novamente.'
+    shoot.disabled=false
   }
-  return async function open(){
+  return async function open(remainingPhotos){
     close()
     queue.pause()
     const current=token
+    remaining=typeof remainingPhotos==='function'?remainingPhotos:null
+    closeButton.textContent=remaining?'Concluir fotos':'Cancelar'
+    if(captureStatus)captureStatus.textContent=''
     panel.hidden=false
     message('Abrindo câmera…')
     function failed(denied=false){
@@ -88,7 +116,7 @@ export function camera(panel,queue,onPhoto,message){
         if(token!==current)return
         clearTimeout(timer)
         message('')
-        shoot.disabled=false
+        if(!captureStatus?.textContent)shoot.disabled=false
       }
       await video.play()
     }catch(error){failed(error.name==='NotAllowedError')}

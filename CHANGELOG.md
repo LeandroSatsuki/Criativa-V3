@@ -1,5 +1,10 @@
 # CHANGELOG
 
+## [2026-12-28] — Fotos em sequência no link individual de visitas
+
+- A câmera leve da reserva permanece aberta para várias fotos da mesma etapa, salva uma por vez e libera a câmera ao tocar em Concluir fotos, ao trocar de aplicativo ou ao atingir 30 fotos. Fachada e saída continuam com uma foto cada.
+- Estoque opcional. A tela libera Depois logo após salvar Antes. O envio em homologação preserva quantidades informadas e deixa a coluna vazia quando o estoque é pulado.
+
 ## [2026-12-22] — Teste de permissão e imagem na reserva
 
 - Novo link individual e painel separado no mesmo domínio da reserva. Teste acionado por toque, sem salvar ou enviar mídia.

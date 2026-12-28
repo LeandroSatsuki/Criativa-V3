@@ -15,7 +15,7 @@ export function fresh(store) {
   return { id:crypto.randomUUID(),store,rev:0,step:0,industry:null,photos:[],stock:{},returns:{},state:'draft' }
 }
 export function completed(v,i) {
-  return group(v,1,i).length && group(v,3,i).length && validQty(v.stock[i]) &&
+  return group(v,1,i).length && group(v,3,i).length && (v.stock?.[i]===undefined || v.stock[i]==='' || validQty(v.stock[i])) &&
     (v.returns[i]===true ? group(v,4,i).length>0 : v.returns[i]===false && !group(v,4,i).length)
 }
 export function ready(v,assignment) {

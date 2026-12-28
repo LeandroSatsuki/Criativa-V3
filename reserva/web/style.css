@@ -103,6 +103,8 @@ img,video{display:block;width:100%;object-fit:contain}
 #camera h2{text-transform:none;font-size:18px;margin-bottom:12px}
 #camera button{padding:14px;text-transform:none;letter-spacing:0;border-radius:12px}
 #shoot{background:#155dfc}
+#captureStatus:empty{display:none}
+#captureStatus{color:#dbeafe;margin-bottom:8px}
 video{max-height:52vh;margin-bottom:16px}
 #camera:not([hidden])+#view,body:has(#camera:not([hidden])) nav,.exited nav,.exited header,[hidden]{display:none}
 footer{text-align:center;margin:24px 0}
