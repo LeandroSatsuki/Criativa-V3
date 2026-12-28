@@ -1,5 +1,11 @@
 # CHANGELOG
 
+## [2026-12-28] — Recuperação de uma visita de 02/12
+
+- A visita `VISIT-FB0265DD` tinha dois fragmentos íntegros no servidor e nenhum registro final. A recuperação manteve o ID, a data e os horários originais.
+- Conferidos 22 JPEGs distintos e 24 comprovantes do Drive em duas pastas. A fachada e a saída constam em ambas. A planilha contém um único registro concluído na linha 3747 de `RELATORIO_VISITAS`.
+- O servidor confirmou o envio e retirou a visita da fila. Os fragmentos de origem foram preservados. A fila do aparelho depende da próxima consulta de status. Nenhuma nova versão do aplicativo foi publicada.
+
 ## [2026-12-28] — Encerramento automático às 21h de Brasília
 
 - A partir de 28/12, visitas em aberto têm encerramento automático às 21h. O promotor pode finalizar manualmente antes. Entradas após as 21h seguem para o próximo encerramento.
