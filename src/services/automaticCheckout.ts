@@ -1,5 +1,8 @@
 import type { VisitState } from '../types';
 import { hasStartedVisit } from './visitLifecycle.ts';
+import { checkoutHourForDay, hourLabel } from './visitHours.ts';
+
+const deadlineOn = (day: string) => new Date(`${day}T${hourLabel(checkoutHourForDay(day))}:00-03:00`);
 
 export const getCheckoutDeadline = (checkInTime: string | null) => {
   if (!checkInTime) return null;
@@ -9,10 +12,11 @@ export const getCheckoutDeadline = (checkInTime: string | null) => {
   const day = new Intl.DateTimeFormat('sv-SE', {
     timeZone: 'America/Sao_Paulo', year: 'numeric', month: '2-digit', day: '2-digit',
   }).format(startedAt);
-  let deadline = new Date(`${day}T18:00:00-03:00`);
+  const deadline = deadlineOn(day);
   // An exceptional visit started after the cutoff belongs to the next closing cycle.
-  if (startedAt.getTime() > deadline.getTime()) deadline = new Date(deadline.getTime() + 86_400_000);
-  return deadline;
+  if (startedAt.getTime() <= deadline.getTime()) return deadline;
+  const nextDay = new Date(Date.parse(day + 'T00:00:00Z') + 86_400_000).toISOString().slice(0, 10);
+  return deadlineOn(nextDay);
 };
 
 export const buildAutomaticCheckout = (state: VisitState, now = new Date()): VisitState | null => {

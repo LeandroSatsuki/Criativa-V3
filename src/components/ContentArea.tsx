@@ -189,7 +189,7 @@ const ContentArea: React.FC<ContentAreaProps> = ({
           setShowVisitExitDialog(false);
           setAutomaticNotice(manualCompleted
             ? 'Visita finalizada e salva no aparelho. O envio sera retomado sem bloquear novas visitas.'
-            : 'Visita encerrada às 18h. Os registros foram salvos e aguardam a confirmação do envio.');
+            : `Visita encerrada às ${new Date(snapshot.automaticCheckout!.scheduledAt).toLocaleTimeString('pt-BR', { timeZone: 'America/Sao_Paulo', hour: '2-digit', minute: '2-digit' })}. Os registros foram salvos e aguardam a confirmação do envio.`);
         }
         window.dispatchEvent(new Event('criativa-sync-queue-updated'));
       } catch (error) {

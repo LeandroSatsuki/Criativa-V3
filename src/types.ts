@@ -139,6 +139,7 @@ export interface SupervisorDashboardResponse {
 
 export interface SupervisorPromoterDetailRouteItem {
   automaticCheckout?: boolean;
+  automaticCheckoutTime?: string;
   id: string;
   visitId: string;
   name: string;

@@ -1,5 +1,12 @@
 # CHANGELOG
 
+## [2026-12-28] — Encerramento automático às 21h de Brasília
+
+- A partir de 28/12, visitas em aberto têm encerramento automático às 21h. O promotor pode finalizar manualmente antes. Entradas após as 21h seguem para o próximo encerramento.
+- Se o app estiver fechado, a retomada registra o horário previsto. Sem conexão, a visita e as fotos ficam na fila local até a sincronização. Encerramentos anteriores mantêm o horário original.
+- O painel do supervisor inclui as faixas de 20h e 21h e exibe o horário previsto gravado na visita. A planilha mantém a data de Brasília mesmo quando a saída coincide com a meia-noite em UTC.
+- Validação com 211 testes e simulação no Chrome com 26 fotos, envio indisponível e relógio às 18h, 20h59min59s e 21h.
+
 ## [2026-11-27] — Entrada na loja e troca de câmera no Android
 
 - Se o Android interromper a câmera do aparelho antes de devolver a imagem, a próxima tentativa usa a câmera leve em aparelhos compatíveis. A pessoa pode escolher a câmera nas preferências durante a visita.

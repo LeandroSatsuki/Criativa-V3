@@ -1,4 +1,5 @@
 import CameraMonitor from './CameraMonitor';
+import { hourLabel, timelineHours } from '../services/visitHours';
 import React, { useEffect, useRef, useState } from 'react';
 import { apiService } from '../services/apiService';
 import { filterSupervisorPromoters, type SupervisorFilter } from '../services/supervisorFilters';
@@ -16,14 +17,9 @@ const shiftDay = (day: string, offset: number) => {
 };
 const statusClass = (status: string) => status === 'CONCLUÍDO' ? 'success' : status === 'INATIVO' || status === 'SEM ATIVIDADE' ? 'neutral' : 'warning';
 
-const EMPTY_TIMELINE: SupervisorTimelinePoint[] = [
-  { time: '08:00', totalVisits: 0, completedVisits: 0, pendingSyncVisits: 0 },
-  { time: '10:00', totalVisits: 0, completedVisits: 0, pendingSyncVisits: 0 },
-  { time: '12:00', totalVisits: 0, completedVisits: 0, pendingSyncVisits: 0 },
-  { time: '14:00', totalVisits: 0, completedVisits: 0, pendingSyncVisits: 0 },
-  { time: '16:00', totalVisits: 0, completedVisits: 0, pendingSyncVisits: 0 },
-  { time: '18:00', totalVisits: 0, completedVisits: 0, pendingSyncVisits: 0 },
-];
+const EMPTY_TIMELINE: SupervisorTimelinePoint[] = timelineHours.map(hour => ({
+  time: hourLabel(hour), totalVisits: 0, completedVisits: 0, pendingSyncVisits: 0,
+}));
 
 const EMPTY_SUMMARY = {
   totalPromoters: 0,
@@ -371,7 +367,7 @@ const SupervisorDashboard: React.FC = () => {
                     {promoterDetail.route.length === 0 && <p className="bg-slate-50 rounded-2xl p-5 text-[10px] font-bold uppercase text-slate-400">Nenhuma visita registrada.</p>}
                     {promoterDetail.route.map((stop) => (
                       <div key={stop.id} className="border border-slate-100 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                        <div><p className="text-sm font-black uppercase text-[#0F172A]">{stop.name}</p><p className="text-[9px] font-bold uppercase text-slate-400">{stop.date} às {stop.time} • {stop.photos} fotos • {stop.duration || '--:--'} em loja</p>{stop.automaticCheckout && <p className="text-xs text-amber-700 mt-1">Encerramento automático às 18h</p>}</div>
+                        <div><p className="text-sm font-black uppercase text-[#0F172A]">{stop.name}</p><p className="text-[9px] font-bold uppercase text-slate-400">{stop.date} às {stop.time} • {stop.photos} fotos • {stop.duration || '--:--'} em loja</p>{stop.automaticCheckout && <p className="text-xs text-amber-700 mt-1">Encerramento automático{stop.automaticCheckoutTime && ` às ${stop.automaticCheckoutTime}`}</p>}</div>
                         <span className={`self-start sm:self-auto px-3 py-1 rounded-full text-[8px] font-black uppercase ${stop.status === 'CONCLUÍDO' ? 'bg-emerald-50 text-emerald-600' : 'bg-orange-50 text-orange-600'}`}>{stop.status}</span>
                       </div>
                     ))}

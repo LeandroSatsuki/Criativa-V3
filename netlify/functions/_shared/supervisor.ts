@@ -3,6 +3,7 @@ import type { VisitRecord } from './visits';
 import type { VisitSummary } from './visit-summary';
 import { getBrasiliaWeekday, getStoresForUser } from './store-routes.ts';
 import { formatBrasiliaDate, formatBrasiliaTime } from './time.ts';
+import { hourLabel, timelineHours } from '../../../src/services/visitHours.ts';
 
 type SupervisorVisit = VisitRecord | VisitSummary;
 type PlannedStore = AppData['stores'][number];
@@ -79,6 +80,7 @@ export type SupervisorDashboardResponse = {
 
 export type SupervisorPromoterDetailRouteItem = {
   automaticCheckout?: boolean;
+  automaticCheckoutTime?: string;
   id: string;
   visitId: string;
   name: string;
@@ -336,9 +338,8 @@ const buildPromoterOverview = (
 };
 
 const buildTimeline = (visits: SupervisorVisit[]) => {
-  const labels = ['08:00', '10:00', '12:00', '14:00', '16:00', '18:00'];
-  const timeline = labels.map((time) => ({
-    time,
+  const timeline = timelineHours.map((hour) => ({
+    time: hourLabel(hour),
     totalVisits: 0,
     completedVisits: 0,
     pendingSyncVisits: 0,
@@ -349,7 +350,7 @@ const buildTimeline = (visits: SupervisorVisit[]) => {
     if (!timestamp) continue;
 
     const hour = getBrasiliaHour(timestamp);
-    const bucketIndex = Math.min(5, Math.max(0, Math.floor((hour - 8) / 2)));
+    const bucketIndex = Math.max(0, timelineHours.filter(start => start <= hour).length - 1);
     const bucket = timeline[bucketIndex];
     bucket.totalVisits += 1;
 
@@ -556,6 +557,7 @@ export const buildSupervisorPromoterDetail = (
       photos: countVisitPhotos(visit),
       syncStatus: visit.syncStatus,
       automaticCheckout: visit.payload?.automaticCheckout?.reason === 'end_of_day',
+      automaticCheckoutTime: formatBrasiliaTime(visit.payload?.automaticCheckout?.scheduledAt),
       duration: getVisitDuration(visit) === null ? '--:--' : formatDuration(getVisitDuration(visit) as number),
     })),
     plannedRoute: plannedStores.map((store) => {

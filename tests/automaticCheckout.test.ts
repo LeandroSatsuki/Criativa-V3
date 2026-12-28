@@ -12,7 +12,7 @@ const draft = {
   industryExecutions: { INDUSTRIA: { status: 'aberto', photos: { ANTES: ['photo2'] }, tasks: { ANTES: true } } },
 } as unknown as VisitState;
 
-test('encerra as 18 de Brasilia preservando dados e etapas incompletas', () => {
+test('rascunho anterior à mudança preserva o encerramento original às 18h', () => {
   assert.equal(buildAutomaticCheckout(draft, new Date('2026-09-28T20:59:59Z')), null);
   const closed = buildAutomaticCheckout(draft, new Date('2026-09-28T21:00:00Z'))!;
   assert.equal(closed.checkOutTime, '2026-09-28T21:00:00.000Z');
@@ -41,8 +41,38 @@ test('nao encerra clique sem entrada, supervisor, rascunho sem dono ou saida man
   ]) assert.equal(buildAutomaticCheckout({ ...draft, ...patch } as VisitState, now), null);
 });
 
-test('entrada excepcional apos as 18 pertence ao proximo encerramento, sem duracao negativa', () => {
+test('entrada excepcional usa o próximo encerramento, inclusive na mudança de regra e de ano', () => {
   assert.equal(getCheckoutDeadline('2026-09-28T19:00:00-03:00')?.toISOString(), '2026-09-29T21:00:00.000Z');
+  assert.equal(getCheckoutDeadline('2026-12-27T18:01:00-03:00')?.toISOString(), '2026-12-29T00:00:00.000Z');
+  assert.equal(getCheckoutDeadline('2026-12-31T21:00:01-03:00')?.toISOString(), '2027-01-02T00:00:00.000Z');
+});
+
+test('às 18h continua aberta e às 21h de Brasília fecha uma única vez, sem mudar o dia da visita', () => {
+  const current = { ...draft, checkInTime: '2026-12-28T16:15:00-03:00' };
+  for (const hour of ['18:00:00', '20:59:59.999']) {
+    assert.equal(buildAutomaticCheckout(current, new Date(`2026-12-28T${hour}-03:00`)), null);
+  }
+  const deadline = new Date('2026-12-28T21:00:00-03:00');
+  const closed = buildAutomaticCheckout(current, deadline)!;
+  assert.equal(closed.checkOutTime, '2026-12-29T00:00:00.000Z');
+  assert.equal(closed.automaticCheckout?.scheduledAt, closed.checkOutTime);
+  assert.equal(closed.photos, current.photos);
+  assert.equal(buildAutomaticCheckout(closed, deadline), null);
+  assert.equal(buildAutomaticCheckout({ ...current, checkOutTime:'2026-12-28T20:29:00-03:00' }, deadline), null);
+  const photos = buildMakePhotoEvents(closed);
+  const row = buildMakeVisitFinalizeEvent(closed, photos, { contractVersion:'2.1', totalPhotos:photos.length, photos:{} });
+  assert.equal(row.DATA_VISITA, '28/12/2026');
+  assert.equal(row['HORA_SAIDA_CHECK-OUT'], '21:00');
+  assert.equal(row.TEMPO_PERMANENCIA, '4h 45m');
+});
+
+test('entrada após 18h, sem fuso ou em UTC, mantém o horário previsto na retomada no dia seguinte', () => {
+  const now = new Date('2026-12-29T13:00Z');
+  for (const checkInTime of ['2026-12-28T19:30:00', '2026-12-28T23:00:00Z', '2026-12-28T21:00:00-03:00']) {
+    const closed = buildAutomaticCheckout({ ...draft, checkInTime }, now)!;
+    assert.equal(closed.checkOutTime, '2026-12-29T00:00:00.000Z');
+    assert.equal(closed.automaticCheckout?.recordedAt, now.toISOString());
+  }
 });
 
 test('timestamp legado sem fuso e interpretado como Brasilia', () => {

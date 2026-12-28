@@ -55,6 +55,25 @@ test('painel associa por usuario e preserva promotor historico sem listar superv
   assert.equal(dashboard.promoters.some((item) => item.id === '115'), false);
 });
 
+test('painel separa o período da noite e mostra o horário registrado em cada encerramento', () => {
+  for (const [day, hour] of [['2026-12-27', '18'], ['2026-12-28', '21']]) {
+    const scheduledAt = new Date(`${day}T${hour}:00:00-03:00`).toISOString();
+    const record = visit('V1', { id: '3' }, {
+      checkInTime: `${day}T${hour === '21' ? '20' : '17'}:30:00-03:00`, checkOutTime: scheduledAt,
+      automaticCheckout: { reason: 'end_of_day', scheduledAt, recordedAt: scheduledAt },
+    });
+    const now = new Date(scheduledAt);
+    const detail = buildSupervisorPromoterDetail([record], undefined, now);
+    assert.equal(detail.route[0].automaticCheckoutTime, hour + ':00');
+    if (hour === '21') {
+      const timeline = buildSupervisorDashboard(data, [record], now).timeline;
+      assert.equal(timeline.find(t => t.time === '20:00')?.completedVisits, 1);
+      assert.equal(timeline.find(t => t.time === '18:00')?.totalVisits, 0);
+      assert.equal(timeline.at(-1)?.time, '21:00');
+    }
+  }
+});
+
 test('indicadores de visitas consideram somente o dia de Brasilia', () => {
   const visits = [
     visit('VISIT-HOJE', { id: '3', user: 'promotora', name: 'Promotora' }, {}),
