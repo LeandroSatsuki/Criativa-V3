@@ -15,6 +15,7 @@ import { mapWithConcurrency } from './async-pool';
 
 export type VisitRecord = {
   visitId: string;
+  sourceUploadId?: string;
   createdAt: string;
   updatedAt: string;
   syncStatus: 'pendente' | 'enviando' | 'enviado' | 'erro' | 'reenviar';
@@ -57,6 +58,11 @@ export const repairCompletedVisitSummary = async (record: VisitRecord) => {
 
 export const saveVisit = async (record: VisitRecord) => {
   await visitStore.set(keyFor(record.visitId), record);
+  await indexVisit(record);
+  return record;
+};
+
+export const indexVisit = async (record: VisitRecord) => {
   const summary = buildVisitSummary(record);
   await Promise.all([
     visitSummaryStore.set(summaryKeyFor(record.visitId), summary).catch((error) => {
@@ -77,7 +83,6 @@ export const saveVisit = async (record: VisitRecord) => {
       }));
     }),
   ]);
-  return record;
 };
 
 export const listPendingVisitSummaries = async () => {

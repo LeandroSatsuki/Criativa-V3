@@ -1,5 +1,13 @@
 # CHANGELOG
 
+## [2026-12-28] — Recuperação automática de visitas com envio interrompido
+
+- O servidor verifica os fragmentos a cada dez minutos. Depois de pelo menos 15 minutos sem mudanças desde a primeira observação, examina um conjunto por execução. Qualquer alteração nos fragmentos reinicia a espera.
+- A recuperação confere a sequência, o conteúdo, a identidade, o encerramento e as fotos. Preserva os fragmentos e coloca a visita na fila normal de sincronização usando o ID original. A rotina não envia arquivos diretamente ao Drive.
+- A gravação inicial usa uma condição no armazenamento para evitar que o celular e o servidor recriem a mesma visita. Um rascunho que só contém a análise de uma foto pode receber os dados da visita. Uma análise tardia não substitui a visita encerrada.
+- A auditoria em modo de leitura encontrou 14 conjuntos históricos. Três já estavam enviados e 11 estavam incompletos. Nenhuma visita foi criada na auditoria.
+- A variável UPLOAD_RECOVERY_DISABLED=true desativa a rotina no próximo deploy sem desativar o fluxo normal. O histórico técnico da rotina contém apenas o resultado e a quantidade de conjuntos observados.
+
 ## [2026-12-28] — Recuperação de uma visita de 02/12
 
 - A visita `VISIT-FB0265DD` tinha dois fragmentos íntegros no servidor e nenhum registro final. A recuperação manteve o ID, a data e os horários originais.

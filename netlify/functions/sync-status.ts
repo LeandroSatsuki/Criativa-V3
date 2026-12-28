@@ -3,6 +3,7 @@ import { json } from './_shared/json';
 import { authenticate } from './_shared/auth';
 import { canAccessVisit } from './_shared/visit-access';
 import { getVisit } from './_shared/visits';
+import { isAnalysisDraft } from './_shared/visit-claim';
 import { getGoogleRetryState } from './_shared/google-sync';
 import { getEnv } from './_shared/env';
 import { formatSyncErrorForProvider } from './_shared/google-retry';
@@ -23,7 +24,8 @@ export default async (request: Request, context: Context) => {
   }
 
   const visit = await getVisit(visitId);
-  if (!visit || !canAccessVisit(visit, auth)) {
+  // The app only sends its saved photos when no complete submission exists.
+  if (!visit || !canAccessVisit(visit, auth) || isAnalysisDraft(visit)) {
     return json({ error: 'Visita não encontrada' }, 404);
   }
 

@@ -3,7 +3,8 @@ import { GoogleGenAI, Type } from '@google/genai';
 import { authenticate } from './_shared/auth';
 import { json } from './_shared/json';
 import { getEnv } from './_shared/env';
-import { getVisit, upsertVisit, updateVisit } from './_shared/visits';
+import { getVisit } from './_shared/visits';
+import { submitVisit } from './_shared/visit-submission';
 import { getBrasiliaISO } from './_shared/time';
 
 export default async (request: Request, _context: Context) => {
@@ -79,16 +80,9 @@ Retorne um JSON: { "organization": "Bom/Ruim", "complianceStatus": "Conforme/Nã
           [sectionId]: parsed,
         };
 
-        if (existing) {
-          await updateVisit(visitId, {
-            payload: {
-              ...existing.payload,
-              aiResults,
-              updatedAt: getBrasiliaISO(),
-            },
-          });
-        } else {
-          await upsertVisit({
+        // A late analysis must never replace the submitted photos or Google receipts.
+        if (!existing || existing.payload?.user?.id === auth.sub) {
+          await submitVisit({
             visitId,
             aiResults,
             updatedAt: getBrasiliaISO(),
@@ -99,7 +93,7 @@ Retorne um JSON: { "organization": "Bom/Ruim", "complianceStatus": "Conforme/Nã
               region: auth.region,
               user: auth.user,
             },
-          });
+          }, undefined, true);
         }
       } catch {
         // Best effort: never block the AI response because persistence failed.

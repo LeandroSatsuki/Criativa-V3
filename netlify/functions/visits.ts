@@ -3,7 +3,8 @@ import { json } from './_shared/json';
 import { authenticate } from './_shared/auth';
 import { canAccessVisit } from './_shared/visit-access';
 import { startBackgroundSync } from './_shared/background-sync-trigger';
-import { generateVisitId, getVisit, listVisits, saveVisit, upsertVisit } from './_shared/visits';
+import { generateVisitId, listVisits } from './_shared/visits';
+import { submitVisit } from './_shared/visit-submission';
 
 export default async (request: Request, _context: Context) => {
   const auth = await authenticate(request);
@@ -21,12 +22,7 @@ export default async (request: Request, _context: Context) => {
   if (request.method === 'POST') {
     const payload = await request.json().catch(() => ({}));
     const visitId = payload?.visitId || generateVisitId();
-    const existing = await getVisit(visitId);
-    if (existing && !canAccessVisit(existing, auth)) {
-      return json({ error: 'Visita não encontrada' }, 404);
-    }
-
-    const record = await upsertVisit({
+    const submission = await submitVisit({
       ...payload,
       visitId,
       user: {
@@ -37,7 +33,9 @@ export default async (request: Request, _context: Context) => {
         user: auth.user,
       },
     });
-    const syncStarted = await startBackgroundSync(request, record.visitId);
+    if (submission.kind === 'conflict') return json({ error: 'Registro divergente. Envio preservado.' }, 409);
+    const { record } = submission;
+    const syncStarted = submission.kind === 'existing' || await startBackgroundSync(request, record.visitId);
 
     return json({
       visitId: record.visitId,

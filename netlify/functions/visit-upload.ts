@@ -3,9 +3,9 @@ import { createHash } from 'node:crypto';
 import { authenticate } from './_shared/auth';
 import { json } from './_shared/json';
 import { getJsonStore } from './_shared/storage';
-import { canAccessVisit } from './_shared/visit-access';
+import { submitVisit } from './_shared/visit-submission';
+import { MAX_CHUNKS, MAX_VISIT_PAYLOAD_BYTES, type StoredChunk } from './_shared/upload-recovery';
 import { startBackgroundSync } from './_shared/background-sync-trigger';
-import { generateVisitId, getVisit, upsertVisit } from './_shared/visits';
 import { getUtf8ByteLength, VISIT_PAYLOAD_CHUNK_MAX_BYTES } from '../../src/services/visitPayload';
 
 type UploadRequest = {
@@ -17,13 +17,6 @@ type UploadRequest = {
   chunk?: string;
 };
 
-type StoredChunk = {
-  value: string;
-  createdAt: string;
-};
-
-const MAX_CHUNKS = 48;
-const MAX_VISIT_PAYLOAD_BYTES = 64 * 1024 * 1024;
 const uploadStore = getJsonStore('criativa-visit-uploads');
 const validIdentifier = /^[A-Za-z0-9_-]{6,128}$/;
 
@@ -100,6 +93,10 @@ export default async (request: Request, _context: Context) => {
     await uploadStore.set(chunkKey(auth.sub, uploadId, index), {
       value: chunk,
       createdAt: new Date().toISOString(),
+      visitId, total, index,
+      ...(index === total - 1 ? {
+        owner: { id: auth.sub, user: auth.user, name: auth.name, role: auth.role, region: auth.region },
+      } : {}),
     } satisfies StoredChunk);
 
     return json({ received: index, total }, 202);
@@ -145,15 +142,9 @@ export default async (request: Request, _context: Context) => {
     return json({ error: 'O ID da visita não corresponde ao upload.' }, 409);
   }
 
-  const existing = await getVisit(visitId);
-  if (existing && !canAccessVisit(existing, auth)) {
-    await removeUploadChunks(auth.sub, uploadId, total);
-    return json({ error: 'Visita não encontrada' }, 404);
-  }
-
-  const record = await upsertVisit({
+  const submission = await submitVisit({
     ...payload,
-    visitId: visitId || generateVisitId(),
+    visitId,
     user: {
       id: auth.sub,
       name: auth.name,
@@ -161,10 +152,12 @@ export default async (request: Request, _context: Context) => {
       region: auth.region,
       user: auth.user,
     },
-  });
+  }, uploadId);
+  if (submission.kind === 'conflict') return json({ error: 'Registro divergente. Envio preservado.' }, 409);
+  const { record } = submission;
 
-  await removeUploadChunks(auth.sub, uploadId, total);
-  const syncStarted = await startBackgroundSync(request, record.visitId);
+  if (submission.kind === 'created') await removeUploadChunks(auth.sub, uploadId, total);
+  const syncStarted = submission.kind === 'existing' || await startBackgroundSync(request, record.visitId);
 
   return json({
     visitId: record.visitId,
