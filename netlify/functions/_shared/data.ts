@@ -4,6 +4,8 @@ import { getBrasiliaDate } from './time';
 import type { Role, User } from '../../../src/types';
 import { createHash } from 'node:crypto';
 import { isConfigCacheFresh } from './config-cache';
+import { matchesRegistryPassword } from './registry-password.ts';
+import { privateRegistryId, readPrivateConfig } from './registry-access.ts';
 import {
   findColumnIndex,
   getRowValue,
@@ -59,6 +61,11 @@ type ProvisionalUser = {
 const CONFIG_SCHEMA_VERSION = 9;
 const defaultIndustries = ['Veneza', 'Idealpan', 'Maricota', 'VidaVeg'];
 const configStore = getJsonStore('criativa-config');
+// Uma base privada nunca lê ou substitui a última escala da operação legada.
+const configKey = () => {
+  const id = privateRegistryId();
+  return id ? 'registry-' + createHash('sha256').update(id).digest('hex') : 'latest';
+};
 
 const parseSupervisorUsers = () => {
   const raw = getEnv('BACKEND_SUPERVISOR_USERS') || '';
@@ -225,9 +232,14 @@ const fetchFirstAvailableSheetData = async (sheetNames: readonly string[]) => {
 };
 
 const mapConfig = async (): Promise<AppData> => {
-  const industriesTable = await fetchSheetData('INDUSTRIAS');
-  const promotersTable = await fetchFirstAvailableSheetData(PROMOTER_SHEET_NAMES);
-  const storesTable = await fetchSheetData('CADASTRO_LOJAS');
+  const privateId = privateRegistryId();
+  const [industriesTable, promotersTable, storesTable] = privateId
+    ? await readPrivateConfig(privateId)
+    : [
+      await fetchSheetData('INDUSTRIAS'),
+      await fetchFirstAvailableSheetData(PROMOTER_SHEET_NAMES),
+      await fetchSheetData('CADASTRO_LOJAS'),
+    ];
 
   const industries = industriesTable?.rows
     .map((row) => row.c?.[0]?.v)
@@ -305,19 +317,20 @@ const mapConfig = async (): Promise<AppData> => {
 };
 
 export const getAppData = async () => {
-  const cached = await configStore.get<AppData>('latest');
+  const key = configKey();
+  const cached = await configStore.get<AppData>(key);
   if (isReusableConfig(cached)) return cached;
 
   try {
     const fresh = await mapConfig();
     if (hasOperationalData(fresh)) {
-      await configStore.set('latest', fresh);
+      await configStore.set(key, fresh);
       return fresh;
     }
 
     if (hasOperationalData(cached)) return cached;
 
-    await configStore.set('latest', fresh);
+    await configStore.set(key, fresh);
     return fresh;
   } catch (error) {
     if (hasOperationalData(cached)) return cached;
@@ -328,17 +341,25 @@ export const getAppData = async () => {
 export const refreshAppData = async () => {
   const fresh = await mapConfig();
   if (hasOperationalData(fresh)) {
-    await configStore.set('latest', fresh);
+    await configStore.set(configKey(), fresh);
   }
   return fresh;
 };
 
 export const findUserByCredentials = async (userName: string, password: string) => {
-  const data = await getAppData();
+  // Depois de uma troca de senha ou inativação, uma credencial anterior
+  // nunca deve voltar a ser aceita por causa de um cache desatualizado.
+  const data = privateRegistryId() ? await mapConfig() : await getAppData();
   const u = normalizeCredential(userName);
   const p = normalizeCredential(password);
 
-  const found = data.promoters.find((promoter) => promoter.user === u && promoter.pass === p);
+  let found: AppData['promoters'][number] | undefined;
+  for (const promoter of data.promoters) {
+    if (promoter.user === u && await matchesRegistryPassword(p, promoter.pass)) {
+      found = promoter;
+      break;
+    }
+  }
   if (!found) {
     const provisional = parseProvisionalUsers().find(
       (user) => user.user === u && user.passHash === hashCredential(p),

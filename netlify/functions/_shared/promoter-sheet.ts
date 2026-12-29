@@ -31,7 +31,7 @@ export const normalizeRole = (value: unknown): PromoterRole | undefined => {
 };
 
 export const normalizePromoterStatus = (value: unknown): PromoterStatus => {
-  const normalized = String(value || '').toUpperCase().trim();
+  const normalized = String(value ?? '').toUpperCase().trim();
   return ['INATIVO', 'INACTIVE', 'NAO', 'NÃO', '0'].includes(normalized)
     ? 'INATIVO'
     : 'ATIVO';
@@ -64,7 +64,7 @@ export const getTableDataRows = (table: SheetTable) => (
 );
 
 export const getRowValue = (row: SheetRow, columnIndex: number) =>
-  String(row.c?.[columnIndex]?.v || '').trim();
+  String(row.c?.[columnIndex]?.v ?? '').trim();
 
 export const mapPromotersTable = (table: SheetTable | null): SheetPromoter[] => {
   if (!table?.rows?.length) return [];

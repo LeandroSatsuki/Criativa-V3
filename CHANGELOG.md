@@ -1,5 +1,11 @@
 # CHANGELOG
 
+## [2026-12-29] — Cadastros em homologação
+
+- Testes de criação e alteração em planilha privada com confirmação de leitura após salvar, bloqueio de repetição e auditoria por pedido.
+- Alterações de nome, telefone e situação preservam a relação entre promotores e roteiros compartilhados. A edição exige uma conta de supervisão ativa e autorizada.
+- Esta entrega de Gestão ainda não está ativa na operação. Consulte [Gestão em homologação](GESTAO_HOMOLOGACAO.md).
+
 ## [2026-12-29] — Identidade visual da Criativa
 
 - Acesso, visita, câmera, sincronização e portal adotam a marca em grafite e coral. Os indicadores e detalhes usam as contagens da operação.
