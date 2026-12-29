@@ -1,5 +1,11 @@
 # CHANGELOG
 
+## [2026-12-29] — Identidade visual da Criativa
+
+- Acesso, visita, câmera, sincronização e portal adotam a marca em grafite e coral. Os indicadores e detalhes usam as contagens da operação.
+- A supervisão pode alternar entre Grade, Lista e Mapa. A visão por regional usa a malha do IBGE e os roteiros filtrados, sem rastrear pessoas. O mapa é carregado apenas ao abrir essa opção.
+- A publicação preservou os módulos do aplicativo, as funções de servidor e os agendamentos vigentes. O código do portal publicado na outra máquina ainda precisa ser integrado antes de substituir a aplicação inteira com um build deste checkout.
+
 ## [2026-12-28] — Recuperação automática de visitas com envio interrompido
 
 - O servidor verifica os fragmentos a cada dez minutos. Depois de pelo menos 15 minutos sem mudanças desde a primeira observação, examina um conjunto por execução. Qualquer alteração nos fragmentos reinicia a espera.
