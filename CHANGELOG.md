@@ -2,6 +2,8 @@
 
 ## [2026-12-29] — Identidade visual da Criativa
 
+- O acesso e o painel recebem a identidade na própria folha de estilo de cada tela. O teste automatizado no Chrome verifica a cor do cabeçalho no primeiro quadro mesmo com o CSS atrasado.
+- A abertura online confere a versão publicada e prepara os recursos antes de substituir a página local. Se a rede falhar ou demorar mais de 1,2 segundo, o aplicativo usa a cópia disponível. A atualização preserva visitas abertas.
 - Acesso, visita, câmera, sincronização e portal adotam a marca em grafite e coral. Os indicadores e detalhes usam as contagens da operação.
 - A supervisão pode alternar entre Grade, Lista e Mapa. A visão por regional usa a malha do IBGE e os roteiros filtrados, sem rastrear pessoas. O mapa é carregado apenas ao abrir essa opção.
 - A publicação preservou os módulos do aplicativo, as funções de servidor e os agendamentos vigentes. O código do portal publicado na outra máquina ainda precisa ser integrado antes de substituir a aplicação inteira com um build deste checkout.

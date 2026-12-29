@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { basename, resolve, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { brandAssets } from './build-brand.mjs';
+import { brandAssets, removeDeferredTheme } from './build-brand.mjs';
 
 // O Chrome usa apenas o pacote local. Requisições de rede ficam bloqueadas.
 // Argumentos: caminho do playwright/index.mjs e pasta do portal antes do tema.
@@ -86,7 +86,10 @@ function mock(url) {
   return {};
 }
 
-const assets=await brandAssets(await readFile(file('index.html'),'utf8'));console.log('Recursos locais', [...assets.keys()]);
+const html = await readFile(file('index.html'), 'utf8');
+const assets = await brandAssets(html.includes('criativa-tema-') ? removeDeferredTheme(html) : html,
+  name => readFile(file('assets/' + name), 'utf8').catch(() => readFile(file(name), 'utf8')));
+console.log('Recursos locais', [...assets.keys()]);
 const browser=await chromium.launch({channel:'chrome',headless:true,args:['--disable-background-networking','--host-resolver-rules=MAP * ~NOTFOUND']});
 async function test(label,width,height){
   const errors=[];
@@ -94,12 +97,25 @@ async function test(label,width,height){
   page.setDefaultTimeout(9000);
   page.on('pageerror',e=>{console.error(e.stack?.slice(0,400));errors.push(e.message)});
   await page.clock.setFixedTime(new Date(now));
+  // Observar a pintura, sem esperar a estabilização do painel ou os dados da equipe.
+  await page.addInitScript(() => {
+    function sample() {
+      const header = document.querySelector('.portal-header');
+      if (header?.getBoundingClientRect().height) {
+        window.firstPortalColor = getComputedStyle(header).backgroundColor;
+        return;
+      }
+      requestAnimationFrame(sample);
+    }
+    requestAnimationFrame(sample);
+  });
   await page.addInitScript(({user,now})=>localStorage.setItem('criativa_session',JSON.stringify({user,token:'local-demo',issuedAt:now})),{user,now});
   await page.route('**/*',async route=>{
     const url=new URL(route.request().url()), path=url.pathname;
     if(url.origin!==local) return route.abort();
     if(path.startsWith('/api/')) return route.fulfill({json:mock(url)});
     const name=path==='/'?'index.html':basename(path);
+    if (name.endsWith('.css')) await new Promise(resolve => setTimeout(resolve, 450));
     const type={html:'text/html',css:'text/css',js:'application/javascript',svg:'image/svg+xml',woff2:'font/woff2'}[name.split('.').at(-1)];
     if(!type) return route.fulfill({status:204});
     const body = assets.get(path === '/' ? '/index.html' : path)
@@ -119,6 +135,8 @@ async function test(label,width,height){
   try{
     await page.goto(local);
     await page.locator('.portal').waitFor();
+    await page.waitForFunction(() => !!window.firstPortalColor);
+    assert.equal(await page.evaluate(() => window.firstPortalColor), 'rgb(14, 14, 14)');
     await page.locator('.op-views').waitFor();const cards=page.locator('.sv-person');
     await cards.first().waitFor();
     await snapshot('today');

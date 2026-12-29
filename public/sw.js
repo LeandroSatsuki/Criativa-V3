@@ -3,11 +3,13 @@ const serviceWorkerUrl = new URL(self.location.href);
 const CACHE_VERSION = (serviceWorkerUrl.searchParams.get('app-version') || 'v2')
   .replace(/[^a-zA-Z0-9._-]/g, '-')
   .slice(0, 80);
-const STATIC_CACHE = `${CACHE_PREFIX}${CACHE_VERSION}-static`;
+const STATIC_CACHE = `${CACHE_PREFIX}v3-${CACHE_VERSION}-static`;
 const APP_SHELL = [
   '/',
   '/manifest.webmanifest',
   '/icons/icon.svg',
+  '/icons/criativa-original.svg',
+  '/icons/criativa-white.svg',
   '/icons/icon-192.png',
   '/icons/icon-512.png',
 ];
@@ -41,29 +43,70 @@ const discoverShellAssets = (html) => {
   return [...assets];
 };
 
-const cacheAppShell = async () => {
-  const cache = await caches.open(STATIC_CACHE);
-  const shellResponse = await fetch(new Request('/', { cache: 'reload' }));
-
-  if (!shellResponse.ok) {
-    throw new Error(`Nao foi possivel preparar o app shell: HTTP ${shellResponse.status}`);
+// Só o HTML precisa de revalidação na abertura. A versão local continua
+// utilizável até que o novo HTML e todas as suas dependências estejam prontos.
+const cacheAppShell = async (install = false) => {
+  const response = await fetch(new Request(new URL('/', self.location.origin), {
+    cache: 'no-store',
+    redirect: 'error',
+  }));
+  if (response.status !== 200 || !response.headers.get('content-type')?.includes('text/html')) {
+    throw new Error('Página do aplicativo indisponível.');
+  }
+  const html = await response.clone().text();
+  const assets = discoverShellAssets(html);
+  if (!html.includes('id="root"') || !assets.some(p => p.endsWith('.js')) || !assets.some(p => p.endsWith('.css'))) {
+    throw new Error('Página do aplicativo incompleta.');
   }
 
-  const shellAssets = discoverShellAssets(await shellResponse.clone().text());
-  await cache.addAll([...new Set([...APP_SHELL.slice(1), ...shellAssets])]);
-  await cache.put('/', shellResponse);
+  const cache = await caches.open(STATIC_CACHE);
+  const previous = await cache.match('/');
+  if (!install && previous && (await previous.text()) === html) return response;
+
+  // Os nomes dos arquivos de /assets/ mudam junto com o conteúdo. Ícones
+  // sem versão e manifesto são renovados durante a instalação.
+  const missing = [];
+  for (const path of assets) {
+    if (!(await cache.match(path))) missing.push(path);
+  }
+  if (install || !previous) missing.push(...APP_SHELL.slice(1));
+  if (missing.length) await cache.addAll(missing);
+  await cache.put('/', response.clone());
+  return response;
 };
 
-const serveCachedAppShell = async (request) => {
-  const cache = await caches.open(STATIC_CACHE);
-  const cachedShell = await cache.match('/');
+let updating;
+const refreshShell = () => {
+  if (!updating) {
+    updating = cacheAppShell()
+      .catch(() => null)
+      .finally(() => { updating = undefined; });
+  }
+  return updating;
+};
 
-  if (cachedShell) return cachedShell;
-  return fetch(request);
+const serveAppShell = async (request, refresh) => {
+  const cache = await caches.open(STATIC_CACHE);
+  const cached = await cache.match('/');
+  if (!cached) return (await refresh)?.clone() ?? fetch(request);
+  if (!refresh) return cached;
+
+  // Uma conexão lenta não pode bloquear o início da visita. O event.waitUntil
+  // mantém a atualização em curso sem recarregar a página que o usuário abriu.
+  let timer;
+  try {
+    const latest = await Promise.race([
+      refresh,
+      new Promise(resolve => { timer = setTimeout(() => resolve(null), 1200); }),
+    ]);
+    return latest?.clone() ?? cached;
+  } finally {
+    clearTimeout(timer);
+  }
 };
 
 self.addEventListener('install', (event) => {
-  event.waitUntil(cacheAppShell());
+  event.waitUntil(cacheAppShell(true));
   // A nova versao espera as telas abertas fecharem para nao interromper visitas.
 });
 
@@ -95,13 +138,9 @@ self.addEventListener('fetch', (event) => {
   }
 
   if (request.mode === 'navigate') {
-    const navigationResponse = serveCachedAppShell(request);
-    event.respondWith(navigationResponse);
-    event.waitUntil(
-      navigationResponse
-        .then(() => cacheAppShell())
-        .catch(() => undefined),
-    );
+    const refresh = self.navigator?.onLine === false ? null : refreshShell();
+    if (refresh) event.waitUntil(refresh);
+    event.respondWith(serveAppShell(request, refresh));
     return;
   }
 
