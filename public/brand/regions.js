@@ -89,7 +89,16 @@ if (![...document.querySelectorAll('link[rel=stylesheet]')].some(link => link.hr
   const link = document.createElement('link')
   link.rel = 'stylesheet'
   link.href = style.href
-  document.head.append(link)
+  // A importação só termina quando a legenda e as cores estão disponíveis.
+  // Enquanto isso a grade ou a lista continuam utilizáveis.
+  await new Promise((resolve, reject) => {
+    link.onload = resolve
+    link.onerror = () => {
+      link.remove()
+      reject(new Error('Estilo do mapa indisponível'))
+    }
+    document.head.append(link)
+  })
 }
 
 const normal = name => name.normalize('NFD').replace(/\p{M}/gu, '').trim().replace(/\s+/g, ' ').toLowerCase()
