@@ -55,6 +55,25 @@ test('painel associa por usuario e preserva promotor historico sem listar superv
   assert.equal(dashboard.promoters.some((item) => item.id === '115'), false);
 });
 
+test('painel separa o período da noite e mostra o horário registrado em cada encerramento', () => {
+  for (const [day, hour] of [['2026-12-27', '18'], ['2026-12-28', '21']]) {
+    const scheduledAt = new Date(`${day}T${hour}:00:00-03:00`).toISOString();
+    const record = visit('V1', { id: '3' }, {
+      checkInTime: `${day}T${hour === '21' ? '20' : '17'}:30:00-03:00`, checkOutTime: scheduledAt,
+      automaticCheckout: { reason: 'end_of_day', scheduledAt, recordedAt: scheduledAt },
+    });
+    const now = new Date(scheduledAt);
+    const detail = buildSupervisorPromoterDetail([record], undefined, now);
+    assert.equal(detail.route[0].automaticCheckoutTime, hour + ':00');
+    if (hour === '21') {
+      const timeline = buildSupervisorDashboard(data, [record], now).timeline;
+      assert.equal(timeline.find(t => t.time === '20:00')?.completedVisits, 1);
+      assert.equal(timeline.find(t => t.time === '18:00')?.totalVisits, 0);
+      assert.equal(timeline.at(-1)?.time, '21:00');
+    }
+  }
+});
+
 test('indicadores de visitas consideram somente o dia de Brasilia', () => {
   const visits = [
     visit('VISIT-HOJE', { id: '3', user: 'promotora', name: 'Promotora' }, {}),
@@ -79,6 +98,20 @@ test('indicadores de visitas consideram somente o dia de Brasilia', () => {
   assert.equal(dashboard.promoters.find((item) => item.id === '3')?.todayVisits.total, 1);
 });
 
+test('consulta historica usa visitas e dia da rota selecionados sem falsear estado online', () => {
+  const record = visit('VISIT-ANTIGA', { id: '3', user: 'promotora', name: 'Promotora' }, {});
+  const dashboard = buildSupervisorDashboard(
+    data,
+    [record],
+    new Date('2026-09-28T15:00:00-03:00'),
+    new Date('2026-08-03T12:00:00-03:00'),
+  );
+  assert.equal(dashboard.selectedDate, '2026-08-03');
+  assert.equal(dashboard.historical, true);
+  assert.equal(dashboard.summary.completedVisits, 1);
+  assert.equal(dashboard.promoters.find((item) => item.id === '3')?.online, false);
+});
+
 test('detalhe conta fotos unicas no fluxo geral e por industria', () => {
   const record = visit('VISIT-FOTOS', { id: '3', user: 'promotora', name: 'Promotora' }, {
     photos: { FACHADA: ['foto-fachada'], ANTES: ['foto-repetida'] },
@@ -87,8 +120,26 @@ test('detalhe conta fotos unicas no fluxo geral e por industria', () => {
     },
   });
 
-  const detail = buildSupervisorPromoterDetail([record]);
+  const detail = buildSupervisorPromoterDetail([record], undefined, new Date('2026-08-03T15:00:00-03:00'));
   assert.equal(detail.route[0].photos, 4);
+});
+
+test('detalhe distingue lojas previstas, concluidas e sem registro na data', () => {
+  const planned = [
+    { ...data.stores[0], id: '1', name: 'Loja Teste' },
+    { ...data.stores[0], id: '2', name: 'Loja Faltante' },
+  ];
+  const detail = buildSupervisorPromoterDetail([
+    { ...visit('VISIT-1', { id: '3', user: 'promotora' }, {}), payload: {
+      ...visit('BASE', { id: '3', user: 'promotora' }, {}).payload,
+      currentStoreId: '1',
+    } },
+  ], data.promoters[0], new Date('2026-08-03T15:00:00-03:00'), planned);
+
+  assert.equal(detail.plannedRoute[0].status, 'CONCLUÍDO');
+  assert.equal(detail.plannedRoute[0].duration, '01:00h');
+  assert.equal(detail.plannedRoute[1].status, 'SEM REGISTRO');
+  assert.equal(detail.route.length, 1);
 });
 
 test('progresso usa lojas distintas previstas e separa extras e duplicadas', () => {
