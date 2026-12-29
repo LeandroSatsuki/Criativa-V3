@@ -1,5 +1,14 @@
 # CHANGELOG
 
+## [2026-12-29] — Galeria do supervisor
+
+- Em Análises, a troca de período e o comando Atualizar preservam loja, indústria, etapa e promotor. A seleção é feita pelos resumos. A primeira imagem só é solicitada ao aplicar os filtros.
+- A consulta combina etapa e indústria na mesma execução, inclusive em Trocas. Fachada e saída são fotos da loja e têm seleção própria quando há filtro de indústria.
+- A galeria verifica a identificação da visita, a etapa e a indústria antes da exibição. Cada página traz até quatro fotos. Alterar os critérios cancela a consulta em andamento.
+- Em históricos incompletos, a galeria consulta até seis lotes de resumos em sequência, por até 15 segundos, enquanto houver progresso. O resultado parcial é identificado e não abre automaticamente.
+- O componente fica em `src/components/SupervisorGallery.tsx`. A integração seletiva em `scripts/gallery-portal.mjs` usa os módulos da publicação `6b33a7eff205a391588876b2` e verifica os dois arquivos antes da montagem. A função `galleryAssets` devolve somente o HTML e o novo par de módulos. Preservar o manifesto vigente da produção até a integração do restante do código do portal.
+- Para testar a interface no Chrome com dados simulados, execute `node scripts/audit-gallery.mjs <playwright/index.mjs> <pasta-base-ou-url-publicada>`.
+
 ## [2026-12-29] — Identidade visual da Criativa
 
 - O acesso e o painel recebem a identidade na própria folha de estilo de cada tela. O teste automatizado no Chrome verifica a cor do cabeçalho no primeiro quadro mesmo com o CSS atrasado.
