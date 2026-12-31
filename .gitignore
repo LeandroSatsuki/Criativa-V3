@@ -1,6 +1,13 @@
+# Convites individuais e materiais privados da Criativa
+Convites.html
+campo-*.txt
+reunião/
+reuniao/
+
 node_modules/
 build/
 dist/
+dist-lite/
 coverage/
 .DS_Store
 *.log
@@ -9,3 +16,9 @@ coverage/
 
 # Local Netlify folder
 .netlify
+
+# Artefatos locais de homologacao e snapshots de deploy
+.tmp-*
+
+# Credenciais locais criptografadas (nunca commitar)
+.secrets/

@@ -1,5 +1,8 @@
 # Criativa Field Ops
 
+> **Ao iniciar em qualquer máquina, leia as [regras de entrega](AGENTS.md).**
+> A equipe mantém uma única branch permanente, `main`. Toda versão validada deve ser enviada e conferida no GitHub. Uma publicação na Netlify não atualiza o repositório por conta própria.
+
 <p align="center">
   PWA para digitalizar visitas de campo, coleta de evidências e acompanhamento operacional de equipes de trade marketing.
 </p>
